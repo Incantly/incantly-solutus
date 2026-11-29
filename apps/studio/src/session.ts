@@ -37,7 +37,8 @@ export interface LoadOutcome {
 }
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
-const READS_CLOCK = /(?<![\w.'])(?:t|bt|beat)(?![\w(])/;
+// `t` not inside a name: a number may stand right before it, as the printer writes `5 t` as `5t`
+const READS_CLOCK = /(?<![\p{L}_][\p{L}\p{N}_]*|[.'])(?:t|bt|beat)(?![\p{L}\p{N}_(])/u;
 
 /** The value a text means for a free object of this type, or `undefined` when it is not a plain value of that type. */
 export function parseFree(type: string, text: string): unknown {
