@@ -8,11 +8,12 @@ import { createApp } from '@incantly/sdk';
 import type { MountedApp, UiOptions } from '@incantly/sdk';
 import { createBoard } from '@incantly/board';
 import { EXAMPLES } from './examples';
+import { createGallery } from './gallery';
 import { loadCasEngine, onCasAnswer } from './registry';
 
 export interface LandingOptions {
-  /** Opens the studio. With no mode, the whole studio (Classic). */
-  onStart(mode?: AppModeId): void;
+  /** Opens the studio. With no mode, the whole studio (Classic); with an example, that example loaded. */
+  onStart(mode?: AppModeId, example?: string): void;
 }
 
 interface Part {
@@ -166,12 +167,16 @@ export function mountLanding(root: HTMLElement, options: LandingOptions): void {
   const { onStart } = options;
   const live: Live[] = [];
   let closed = false;
-  const close = (mode?: AppModeId): void => {
+  const close = (mode?: AppModeId, example?: string): void => {
     if (closed) return;
     closed = true;
     for (const one of live) one.destroy();
-    onStart(mode);
+    gallery.destroy();
+    onStart(mode, example);
   };
+  // every example, in topic sections; a card opens the studio in the example's first app (.kiro/specs/example-gallery R3.1)
+  const gallery = createGallery({ examples: EXAMPLES, heading: 'Examples', onPick: (e) => close(e.modes[0], e.id) });
+  const exampleSection = h('section', { class: 'land-examples', id: 'examples' }, gallery.element);
   const open = (slot: HTMLElement, part: Part): void => {
     if (part.show === 'board') {
       const made = createBoard({ container: slot, canvas2dOnly: true, onError: () => undefined });
@@ -231,7 +236,7 @@ export function mountLanding(root: HTMLElement, options: LandingOptions): void {
       'header',
       { class: 'land-bar' },
       h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, '∿'), h('span', { class: 'brand-name' }, 'Incantly'), h('span', { class: 'brand-sub' }, 'Studio')),
-      startButton(() => close()),
+      h('div', { class: 'land-actions' }, examplesButton(() => exampleSection.scrollIntoView({ behavior: 'smooth', block: 'start' })), startButton(() => close())),
     ),
     h(
       'section',
@@ -239,10 +244,17 @@ export function mountLanding(root: HTMLElement, options: LandingOptions): void {
       h('div', { class: 'land-copy' }, h('h1', {}, 'A live blackboard for maths and science'), h('p', {}, 'Write a line and the figure is drawn. Each part below is that app, running one of its examples. Start opens the whole studio.'), startButton(() => close())),
       stage(hero, true),
     ),
+    exampleSection,
     sections,
   );
   root.replaceChildren(page);
 }
+
+const examplesButton = (run: () => void): HTMLButtonElement => {
+  const button = h('button', { type: 'button', class: 'land-examples-btn' }, 'Examples');
+  button.addEventListener('click', run);
+  return button;
+};
 
 const startButton = (run: () => void): HTMLButtonElement => {
   const button = h('button', { type: 'button', class: 'land-start' }, 'Start');

@@ -10,6 +10,57 @@ export interface Example {
   /** The app modes this example is made for; it loads with no failed line in each. */
   readonly modes: readonly AppModeId[];
   readonly lines: readonly string[];
+  /** The gallery section, when the rule in `topicOf` would pick the wrong one. */
+  readonly topic?: TopicId;
+}
+
+/** The gallery's sections, in order, each with its colour (.kiro/specs/example-gallery design "Topics"). */
+export const TOPICS = [
+  { id: 'waves', title: 'Waves and fields', color: '#0e7490' },
+  { id: 'bodies', title: 'Rigid bodies', color: '#c2410c' },
+  { id: 'liquids', title: 'Liquids and water', color: '#2563eb' },
+  { id: 'smoke', title: 'Smoke and fire', color: '#b91c1c' },
+  { id: 'cloth', title: 'Cloth', color: '#7c3aed' },
+  { id: 'space', title: '3D', color: '#4338ca' },
+  { id: 'motion', title: 'Motion', color: '#0f766e' },
+  { id: 'particles', title: 'Particles', color: '#db2777' },
+  { id: 'geometry', title: 'Geometry', color: '#15803d' },
+  { id: 'graphing', title: 'Graphing', color: '#1d4ed8' },
+  { id: 'probability', title: 'Probability and data', color: '#a16207' },
+  { id: 'algebra', title: 'Algebra', color: '#6d28d9' },
+  { id: 'scientific', title: 'Scientific', color: '#374151' },
+  { id: 'sheet', title: 'Spreadsheet', color: '#047857' },
+  { id: 'sound', title: 'Sound', color: '#be185d' },
+  { id: 'basics', title: 'Basics', color: '#475569' },
+] as const;
+
+export type TopicId = (typeof TOPICS)[number]['id'];
+
+const READS_T = /(?<![\p{L}_][\p{L}\p{N}_]*|[.'])t(?![\p{L}\p{N}_(])|state\(|Trace\(/u;
+
+/** The section an example goes in: its own `topic`, else the first rule that fits. */
+export function topicOf(e: Example): TopicId {
+  if (e.topic) return e.topic;
+  const text = e.lines.join('\n');
+  if (e.id.startsWith('wave-') || e.id.startsWith('gravity-well')) return 'waves';
+  if (e.id.startsWith('physics-')) {
+    if (/\bCloth\(/.test(text)) return 'cloth';
+    if (/\b(Smoke|Fire)\(/.test(text)) return 'smoke';
+    if (/\b(Liquid|Pour|Water|Waves)\(/.test(text)) return 'liquids';
+    return 'bodies';
+  }
+  if (e.id.startsWith('sound-')) return 'sound';
+  if (e.id.startsWith('sheet-')) return 'sheet';
+  const first = e.modes[0];
+  if (first === 'cas') return 'algebra';
+  if (first === 'scientific') return 'scientific';
+  if (first === 'probability') return 'probability';
+  if (e.modes.includes('graphing3d')) return 'space';
+  if (/\bParticles\(/.test(text)) return 'particles';
+  if (e.lines.some((l) => READS_T.test(l))) return 'motion';
+  if (first === 'geometry') return 'geometry';
+  if (first === 'graphing') return 'graphing';
+  return 'basics';
 }
 
 export const EXAMPLES: readonly Example[] = [
@@ -174,6 +225,60 @@ export const EXAMPLES: readonly Example[] = [
     lines: [
       'stars = Particles(count = 2000, life = 6, pos = ((0.5 + 4 * u) * cos(6 * u + 0.3 * t + 3 * floor(2 * v)), (0.5 + 4 * u) * sin(6 * u + 0.3 * t + 3 * floor(2 * v)), 0.3 * (w - 0.5)), size = 0.04, color = rgb(250 - 170 * u, 90 + 60 * u, 120 + 130 * u), alpha = 0.85)',
       'space with elevation = 50deg, spin = 6',
+    ],
+  },
+  {
+    id: 'gravity-well-3d',
+    modes: ['graphing3d'],
+    title: '3D: a ball bends round a gravity well — change the mass, the speed and the aim (press ▶)',
+    lines: [
+      '@clock 0..60',
+      'M = 3 in 0.5..8 step 0.1',
+      'ε = 0.6 in 0.2..2 step 0.05',
+      'b = 2.2 in 0..5 step 0.1',
+      'v0 = 1 in 0.2..2.5 step 0.05',
+      'warped = true',
+      'field = true',
+      'V(x, y) = if(warped, -M / sqrt(x^2 + y^2 + ε^2), 0)',
+      'well(x, y) = V(x, y)',
+      'well with color = rgb(90, 140, 230), opacity = 0.75',
+      'px = state(-7, v0)',
+      'py = state(b, 0)',
+      "px'' = -M * px / (px^2 + py^2 + ε^2)^1.5",
+      "py'' = -M * py / (px^2 + py^2 + ε^2)^1.5",
+      'C = (px, py, V(px, py) + 0.25)',
+      'ball = Sphere(C, 0.25)',
+      'ball with color = red',
+      'ring1 = Curve(1 cos(s), 1 sin(s), V(1, 0), s, 0, 2π)',
+      'ring2 = Curve(2 cos(s), 2 sin(s), V(2, 0), s, 0, 2π)',
+      'ring3 = Curve(3 cos(s), 3 sin(s), V(3, 0), s, 0, 2π)',
+      'ring4 = Curve(4 cos(s), 4 sin(s), V(4, 0), s, 0, 2π)',
+      'ring5 = Curve(5 cos(s), 5 sin(s), V(5, 0), s, 0, 2π)',
+      'ring6 = Curve(6 cos(s), 6 sin(s), V(6, 0), s, 0, 2π)',
+      'flat = Polygon((-8, -8, 0), (8, -8, 0), (8, 8, 0), (-8, 8, 0))',
+      'flat with color = gray, opacity = 0.15',
+      'f1 = Segment((7.2, 0.0, V(7.2, 0) + 0.05), (6.0, 0.0, V(6.0, 0) + 0.05)) with color = orange',
+      'f2 = Segment((5.091, 5.091, V(7.2, 0) + 0.05), (4.243, 4.243, V(6.0, 0) + 0.05)) with color = orange',
+      'f3 = Segment((0.0, 7.2, V(7.2, 0) + 0.05), (0.0, 6.0, V(6.0, 0) + 0.05)) with color = orange',
+      'f4 = Segment((-5.091, 5.091, V(7.2, 0) + 0.05), (-4.243, 4.243, V(6.0, 0) + 0.05)) with color = orange',
+      'f5 = Segment((-7.2, 0.0, V(7.2, 0) + 0.05), (-6.0, 0.0, V(6.0, 0) + 0.05)) with color = orange',
+      'f6 = Segment((-5.091, -5.091, V(7.2, 0) + 0.05), (-4.243, -4.243, V(6.0, 0) + 0.05)) with color = orange',
+      'f7 = Segment((-0.0, -7.2, V(7.2, 0) + 0.05), (-0.0, -6.0, V(6.0, 0) + 0.05)) with color = orange',
+      'f8 = Segment((5.091, -5.091, V(7.2, 0) + 0.05), (4.243, -4.243, V(6.0, 0) + 0.05)) with color = orange',
+      'f9 = Segment((3.88, 1.607, V(4.2, 0) + 0.05), (2.956, 1.225, V(3.2, 0) + 0.05)) with color = orange',
+      'f10 = Segment((1.607, 3.88, V(4.2, 0) + 0.05), (1.225, 2.956, V(3.2, 0) + 0.05)) with color = orange',
+      'f11 = Segment((-1.607, 3.88, V(4.2, 0) + 0.05), (-1.225, 2.956, V(3.2, 0) + 0.05)) with color = orange',
+      'f12 = Segment((-3.88, 1.607, V(4.2, 0) + 0.05), (-2.956, 1.225, V(3.2, 0) + 0.05)) with color = orange',
+      'f13 = Segment((-3.88, -1.607, V(4.2, 0) + 0.05), (-2.956, -1.225, V(3.2, 0) + 0.05)) with color = orange',
+      'f14 = Segment((-1.607, -3.88, V(4.2, 0) + 0.05), (-1.225, -2.956, V(3.2, 0) + 0.05)) with color = orange',
+      'f15 = Segment((1.607, -3.88, V(4.2, 0) + 0.05), (1.225, -2.956, V(3.2, 0) + 0.05)) with color = orange',
+      'f16 = Segment((3.88, -1.607, V(4.2, 0) + 0.05), (2.956, -1.225, V(3.2, 0) + 0.05)) with color = orange',
+      'on field change if field: Show(f1, f2, f3, f4, f5, f6, f7, f8, flat)',
+      'on field change if field: Show(f9, f10, f11, f12, f13, f14, f15, f16)',
+      'on field change if field == false: Hide(f1, f2, f3, f4, f5, f6, f7, f8, flat)',
+      'on field change if field == false: Hide(f9, f10, f11, f12, f13, f14, f15, f16)',
+      'V with visible = false',
+      'space with elevation = 35deg, azimuth = -40deg, zoom = 0.55',
     ],
   },
   // physics in space (.kiro/specs/physics R5.5)
@@ -838,6 +943,92 @@ export const EXAMPLES: readonly Example[] = [
       'B2 = $A2 * B$1',
       'FillRight(B2:G2)',
       'FillDown(B2:G7)',
+    ],
+  },
+  /* ---------------- waves made from t: no keyframes (.kiro/specs/example-gallery R1) ---------------- */
+  {
+    id: 'wave-pendulum-chain',
+    modes: ['graphing', 'classic'],
+    title: 'Waves: a chain of pendulums driven by a wave and its echo off the wall (press ▶)',
+    lines: [
+      '@view -1.5 17 -5 5.5',
+      'f = 0.5 in 0.1..2 step 0.05',
+      'φ = 0.4 in 0..3.1 step 0.05',
+      'γ = 0.05 in 0..0.5 step 0.01',
+      'κ = 0.8 in 0..1 step 0.05',
+      'speed = 1 in 0..3 step 0.1',
+      'trail = true',
+      'ts = speed * t',
+      'amp(x, s) = e^(-γ * s) * (0.35 sin(2 * φ * x - 2π * f * s) - 0.35 * κ * sin(2 * φ * (24 - x) - 2π * f * s)) + 0.3 exp(-(x - abs(mod(3 * s, 24) - 12))^2)',
+      'bar = Segment((0, 4), (12, 4))',
+      'rods = Seq(Segment((k / 2, 4), (k / 2 + 3 sin(amp(k / 2, ts)), 4 - 3 cos(amp(k / 2, ts)))), k, 0, 24)',
+      'bobs = Seq((k / 2 + 3 sin(amp(k / 2, ts)), 4 - 3 cos(amp(k / 2, ts))), k, 0, 24)',
+      'links = Seq(Segment(bobs[k], bobs[k + 1]), k, 1, 24)',
+      'B = (6 + 3 sin(amp(6, ts)), 4 - 3 cos(amp(6, ts)))',
+      'wave(x) = amp(x, ts) - 3 in 0..12',
+      'lamps = Particles(count = 25, life = 1, start = -1, pos = (i / 2, -4.3), size = 0.25, color = rgb(255, 120 + 400 abs(amp(i / 2, ts)), 40), alpha = 1)',
+      'P = (15 + 4 amp(6, ts), 2 (amp(6, ts + 0.02) - amp(6, ts - 0.02)) / 0.04)',
+      'Trace(B, 3)',
+      'Trace(P, 6)',
+      'on trail change if trail: Trace(B, 3)',
+      'on trail change if trail: Trace(P, 6)',
+      'on trail change if trail == false: Untrace(B)',
+      'on trail change if trail == false: Untrace(P)',
+      'rods with color = gray',
+      'bobs with color = blue',
+      'B with color = orange',
+      'P with color = purple',
+    ],
+  },
+  {
+    id: 'wave-light-grid',
+    modes: ['graphing', 'classic'],
+    title: 'Waves: a grid of lights lit by two sources and a mirror — drag S1 and S2 (press ▶)',
+    lines: [
+      '@view -6 7 -5.5 5.5',
+      'f = 0.6 in 0.1..2 step 0.05',
+      'λ = 1.6 in 0.5..4 step 0.1',
+      'φ = 0 in 0..6.28 step 0.05',
+      'κ = 0.6 in 0..1 step 0.05',
+      'γ = 0.15 in 0..1 step 0.01',
+      'speed = 1 in 0..3 step 0.1',
+      'S1 = (-3, 1.5)',
+      'S2 = (-3, -1.5)',
+      'mirror = Segment((5.6, -5.5), (5.6, 5.5))',
+      'ts = speed * t',
+      'h(x, y) = e^(-γ * sqrt((x - S1.x)^2 + (y - S1.y)^2)) * sin(2π * (sqrt((x - S1.x)^2 + (y - S1.y)^2) / λ - f * ts)) + e^(-γ * sqrt((x - S2.x)^2 + (y - S2.y)^2)) * sin(2π * (sqrt((x - S2.x)^2 + (y - S2.y)^2) / λ - f * ts) + φ) - κ * e^(-γ * sqrt((x - 11.2 + S1.x)^2 + (y - S1.y)^2)) * sin(2π * (sqrt((x - 11.2 + S1.x)^2 + (y - S1.y)^2) / λ - f * ts))',
+      'lights = Particles(count = 529, life = 1, start = -1, pos = (mod(i, 23) / 2 - 5.5, floor(i / 23) / 2 - 5.5), size = 0.22, color = Gradient(min(1, h(mod(i, 23) / 2 - 5.5, floor(i / 23) / 2 - 5.5)^2 / 2), rgb(20, 24, 60), rgb(255, 230, 120)), alpha = 1)',
+      'mirror with color = gray',
+    ],
+  },
+  {
+    id: 'gravity-well-2d',
+    modes: ['graphing', 'classic'],
+    title: 'Gravity well from above: the orbit bends and turns, with the field arrows (press ▶)',
+    lines: [
+      '@clock 0..60',
+      '@view -8 8 -6 6',
+      'M = 3 in 0.5..8 step 0.1',
+      'ε = 0.6 in 0.2..2 step 0.05',
+      'b = 2.2 in 0..5 step 0.1',
+      'v0 = 1 in 0.2..2.5 step 0.05',
+      'field = true',
+      'V(x, y) = -M / sqrt(x^2 + y^2 + ε^2)',
+      'well = Circle((0, 0), 0.3)',
+      'well with color = black, opacity = 0.9',
+      'contours = Seq(Circle((0, 0), k), k, 1, 7)',
+      'contours with color = rgb(120, 150, 220)',
+      'arrows = Seq(Segment((1.6 mod(k, 11) - 8, 1.5 floor(k / 11) - 6), (1.6 mod(k, 11) - 8 - 0.7 (1.6 mod(k, 11) - 8) / sqrt((1.6 mod(k, 11) - 8)^2 + (1.5 floor(k / 11) - 6)^2 + 0.01), 1.5 floor(k / 11) - 6 - 0.7 (1.5 floor(k / 11) - 6) / sqrt((1.6 mod(k, 11) - 8)^2 + (1.5 floor(k / 11) - 6)^2 + 0.01))), k, 0, 98)',
+      'arrows with color = orange',
+      'on field change if field: Show(arrows)',
+      'on field change if field == false: Hide(arrows)',
+      'px = state(-7, v0)',
+      'py = state(b, 0)',
+      "px'' = -M * px / (px^2 + py^2 + ε^2)^1.5",
+      "py'' = -M * py / (px^2 + py^2 + ε^2)^1.5",
+      'ball = (px, py)',
+      'ball with color = red',
+      'Trace(ball)',
     ],
   },
   /* ---------------- physics in the plane (press ▶) ---------------- */
