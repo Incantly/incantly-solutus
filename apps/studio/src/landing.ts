@@ -7,12 +7,13 @@ import { onCasEngine } from '@incantly/kernel';
 import { createApp } from '@incantly/sdk';
 import type { MountedApp, UiOptions } from '@incantly/sdk';
 import { createBoard } from '@incantly/board';
-import { EXAMPLES } from './examples';
+import { EXAMPLES, TOPICS } from './examples';
+import { createGallery } from './gallery';
 import { loadCasEngine, onCasAnswer } from './registry';
 
 export interface LandingOptions {
-  /** Opens the studio. With no mode, the whole studio (Classic). */
-  onStart(mode?: AppModeId): void;
+  /** Opens the studio. With no mode, the whole studio (Classic); with an example, that example loaded. */
+  onStart(mode?: AppModeId, example?: string): void;
 }
 
 interface Part {
@@ -161,17 +162,53 @@ interface Live {
   destroy(): void;
 }
 
+/** The newest examples, shown as a row of cards; the rest are on the examples page (studio-landing R3, R4). */
+export const RECENT_EXAMPLES: readonly string[] = ['wave-pendulum-chain', 'gravity-well-3d', 'physics-ragdoll', 'wave-light-grid'];
+
+/** The rules the product keeps, in place of quotes (studio-landing R3). */
+const PRINCIPLES: readonly (readonly [string, string])[] = [
+  ['One line, one change.', 'Each line makes or changes one object. A wrong line changes nothing and says what to fix.'],
+  ['Real time.', 'A line applies in under a millisecond, and the figure keeps 60 frames a second while it moves.'],
+  ['The script is the file.', 'A figure is saved as its lines, so it replays, edits and shares exactly.'],
+  ['Safe by design.', 'No code runs from a figure or a file. A shared figure can only draw.'],
+];
+
+/** The apps, as tiles under the hero. */
+const TILES: readonly (readonly [AppModeId, string, string])[] = [
+  ['graphing', 'Graphing', 'functions'],
+  ['geometry', 'Geometry', 'build and measure'],
+  ['graphing3d', '3D', 'space and surfaces'],
+  ['probability', 'Probability', 'chance and data'],
+  ['scientific', 'Scientific', 'calculate'],
+  ['cas', 'CAS', 'exact algebra'],
+  ['notes', 'Board', 'write and draw'],
+  ['classic', 'Classic', 'everything'],
+];
+
+/** A window frame with its three dots and a title, round a live stage or some text. */
+const windowFrame = (title: string, body: HTMLElement, cls = ''): HTMLElement =>
+  h('div', { class: `land-window ${cls}`.trim() }, h('div', { class: 'land-window-bar' }, h('span', { class: 'land-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), h('span', {}, title)), body);
+
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 /** Fills `root` with the landing page. Start and Open close these views and call `onStart`. */
 export function mountLanding(root: HTMLElement, options: LandingOptions): void {
   const { onStart } = options;
   const live: Live[] = [];
   let closed = false;
-  const close = (mode?: AppModeId): void => {
+  const close = (mode?: AppModeId, example?: string): void => {
     if (closed) return;
     closed = true;
     for (const one of live) one.destroy();
-    onStart(mode);
+    recent.destroy();
+    onStart(mode, example);
   };
+  // the newest examples; the examples page has them all (.kiro/specs/example-gallery R3.1)
+  const recent = createGallery({
+    examples: RECENT_EXAMPLES.map((id) => EXAMPLES.find((e) => e.id === id)).filter((e): e is (typeof EXAMPLES)[number] => e !== undefined),
+    plain: true,
+    onPick: (e) => close(e.modes[0], e.id),
+  });
   const open = (slot: HTMLElement, part: Part): void => {
     if (part.show === 'board') {
       const made = createBoard({ container: slot, canvas2dOnly: true, onError: () => undefined });
@@ -215,37 +252,108 @@ export function mountLanding(root: HTMLElement, options: LandingOptions): void {
     }
     return box;
   };
-  const sections = h('div', { class: 'land-sections' });
-  PARTS.forEach((part, i) => {
-    const button = h('button', { type: 'button', class: 'land-open' }, part.mode === undefined ? 'Open the studio' : `Open ${part.title}`);
-    if (part.mode !== undefined) button.dataset['mode'] = part.mode;
-    button.addEventListener('click', () => close(part.mode));
-    const row = h('article', { class: i % 2 === 1 ? 'land-row flip' : 'land-row' }, h('div', { class: 'land-copy' }, h('p', { class: 'land-kicker' }, part.purpose), h('h2', {}, part.title), h('p', {}, part.text), button), stage(part, false));
-    sections.append(row);
-  });
-  const hero = PARTS[1] as Part;
+  const pill = (label: string, cls: string, run: () => void): HTMLButtonElement => {
+    const b = h('button', { type: 'button', class: `land-pill ${cls}` }, label);
+    b.addEventListener('click', run);
+    return b;
+  };
+  const link = (label: string, run: () => void, mode?: AppModeId): HTMLButtonElement => {
+    const b = h('button', { type: 'button', class: 'land-link' }, label);
+    if (mode !== undefined) b.dataset['mode'] = mode;
+    b.addEventListener('click', run);
+    return b;
+  };
+
+  // the hero: the spoken lesson, live, with the sentence and its lines in a second window
+  const lesson = PARTS[0] as Part;
+  const said = h(
+    'div',
+    { class: 'land-said' },
+    h('p', { class: 'land-said-who' }, 'Teacher'),
+    h('p', { class: 'land-said-text' }, '“Take a circle of radius 2, and a point on it. Now show its tangent.”'),
+    h('p', { class: 'land-said-who' }, 'Lines'),
+    h('pre', {}, LESSON.split('\n').filter((l) => !l.startsWith('@')).join('\n')),
+    h('p', { class: 'land-said-note' }, 'Each line applied in under 1 ms'),
+  );
+  const hero = h(
+    'section',
+    { class: 'land-hero' },
+    h('h1', {}, 'Incantly is a live blackboard for maths and science.'),
+    h('div', { class: 'land-cta' }, pill('Start ↓', 'light land-start', () => close()), h('a', { class: 'land-pill dark', href: './examples.html' }, 'See examples →')),
+    h('div', { class: 'land-frame' }, windowFrame('Incantly Studio', stage(lesson, true), 'big'), windowFrame('Spoken lesson', said, 'small')),
+  );
+
+  const tiles = h(
+    'section',
+    { class: 'land-tiles-wrap' },
+    h('p', { class: 'land-center' }, 'One formula language for every lesson'),
+    h(
+      'div',
+      { class: 'land-tiles' },
+      ...TILES.map(([mode, name, what]) => {
+        const b = h('button', { type: 'button', class: 'land-tile', 'data-mode': mode }, h('strong', {}, name), h('span', {}, what));
+        b.addEventListener('click', () => close(mode));
+        return b;
+      }),
+    ),
+  );
+
+  const panels = h('div', { class: 'land-panels' });
+  for (const part of PARTS.slice(1)) {
+    const go = part.mode === undefined ? (): void => close() : (): void => close(part.mode);
+    panels.append(
+      h(
+        'article',
+        { class: 'land-panel' },
+        h('h2', {}, `${capital(part.purpose)}. `, h('span', {}, part.text)),
+        link(part.mode === undefined ? 'Open the studio →' : `Open ${part.title} →`, go, part.mode),
+        h('div', { class: 'land-frame flat' }, windowFrame(part.title, stage(part, false), 'big')),
+      ),
+    );
+  }
+
+  const principles = h(
+    'section',
+    { class: 'land-principles' },
+    h('h2', { class: 'land-big' }, 'A figure is a few lines.'),
+    h('div', { class: 'land-cards' }, ...PRINCIPLES.map(([title, text]) => h('div', { class: 'land-card' }, h('h3', {}, title), h('p', {}, text)))),
+  );
+
+  const recentSection = h('section', { class: 'land-recent' }, h('h2', {}, 'Recent examples'), recent.element, h('a', { class: 'land-link', href: './examples.html' }, 'View all examples →'));
+
+  const closing = h('section', { class: 'land-closing' }, h('h2', {}, 'Try Incantly now.'), pill('Start', 'light land-start', () => close()));
+
+  const column = (title: string, ...items: HTMLElement[]): HTMLElement => h('div', { class: 'land-col' }, h('h4', {}, title), ...items);
+  const footer = h(
+    'footer',
+    { class: 'land-footer' },
+    h(
+      'div',
+      { class: 'land-cols' },
+      column('Apps', ...TILES.map(([mode, name]) => link(name, () => close(mode), mode))),
+      column('Examples', ...['waves', 'bodies', 'liquids', 'cloth', 'space', 'motion'].map((t) => h('a', { href: `./examples.html?topic=${t}` }, TOPICS.find((x) => x.id === t)?.title ?? t))),
+      column('Build with it', h('a', { href: './embed.html' }, 'Embed a figure'), h('a', { href: './notes.html' }, 'Figures in notes')),
+      column('Project', h('a', { href: 'https://github.com/Incantly/incantly-solutus' }, 'Source code'), h('a', { href: 'https://github.com/Incantly/incantly-solutus/blob/main/LICENSE' }, 'Licence')),
+    ),
+    h('p', { class: 'land-legal' }, '© 2026 Incantly'),
+  );
+
   const page = h(
     'div',
-    { class: 'landing' },
+    { class: 'landing theme-site' },
     h(
       'header',
       { class: 'land-bar' },
-      h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, '∿'), h('span', { class: 'brand-name' }, 'Incantly'), h('span', { class: 'brand-sub' }, 'Studio')),
-      startButton(() => close()),
+      h('div', { class: 'brand' }, h('span', { class: 'logo', 'aria-hidden': 'true' }, '∿'), h('span', { class: 'brand-name' }, 'Incantly')),
+      h('nav', { class: 'land-nav' }, h('a', { class: 'land-nav-link land-examples-btn', href: './examples.html' }, 'Examples'), pill('Start', 'light small land-start', () => close())),
     ),
-    h(
-      'section',
-      { class: 'land-hero' },
-      h('div', { class: 'land-copy' }, h('h1', {}, 'A live blackboard for maths and science'), h('p', {}, 'Write a line and the figure is drawn. Each part below is that app, running one of its examples. Start opens the whole studio.'), startButton(() => close())),
-      stage(hero, true),
-    ),
-    sections,
+    hero,
+    tiles,
+    panels,
+    principles,
+    recentSection,
+    closing,
+    footer,
   );
   root.replaceChildren(page);
 }
-
-const startButton = (run: () => void): HTMLButtonElement => {
-  const button = h('button', { type: 'button', class: 'land-start' }, 'Start');
-  button.addEventListener('click', run);
-  return button;
-};

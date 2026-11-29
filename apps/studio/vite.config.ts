@@ -8,12 +8,13 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
-    // the studio, the embed demo page and the notes demo page
+    // the studio, the embed demo page, the notes demo page and the examples page
     rollupOptions: {
       input: {
         main: fileURLToPath(new URL('index.html', import.meta.url)),
         embed: fileURLToPath(new URL('embed.html', import.meta.url)),
         notes: fileURLToPath(new URL('notes.html', import.meta.url)),
+        examples: fileURLToPath(new URL('examples.html', import.meta.url)),
       },
     },
   },
