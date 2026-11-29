@@ -118,6 +118,8 @@ export class PhysicsWorkerHost {
     }
     this.life.send('post');
     this.wantT = undefined;
+    // the clock waits until these cells come back, so a slow frame slows the film instead of skipping ahead (design 10.5)
+    d.workerFrame(true);
     ch.post({ k: 'frame', seq: ++this.seq, t, sets, lines: d.takeOutbox() });
   }
 
@@ -142,13 +144,19 @@ export class PhysicsWorkerHost {
       return;
     }
     const t0 = this.now();
-    (this.driver ?? worldDriverOf(this.figure)).accept(m.cells, m.info, m.log);
+    const d = this.driver ?? worldDriverOf(this.figure);
+    d.accept(m.cells, m.info, m.log);
     this.figure.flush(true);
     this.copyMs = this.now() - t0;
     this.lastT = m.t;
     this.warnings.push(...m.warnings);
-    if (m.seq === this.seq) this.life.send('answer');
-    if (!this.life.is('waiting') && this.wantT !== undefined) this.postFrame(this.wantT);
+    // the frame that was in flight has landed; a time that arrived while it ran is sent only when it is later
+    const next = this.wantT;
+    if (m.seq !== this.seq) return;
+    this.wantT = undefined;
+    d.workerFrame(false);
+    this.life.send('answer');
+    if (!this.life.is('waiting') && next !== undefined && next > m.t + 1e-9) this.postFrame(next);
   }
 
   private crashed(): void {

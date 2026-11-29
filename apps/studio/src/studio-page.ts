@@ -439,11 +439,13 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     lastNow = now;
     filmNow += dt * pace;
     const t0 = performance.now();
+    // read this before the frame is sent: a worker frame still out from last time means the clock is waiting (design 10.5)
+    const behind = session.figure.driversNeedFrames();
     // the kernel's player moves `t`, runs the traces and animated sliders, and starts an ended film again
     session.frame(filmNow / 1000);
     const cost = performance.now() - t0;
     pace = cost > 6 ? Math.max(0.25, pace * 0.9) : Math.min(1, pace * 1.05);
-    const nextMark = session.figure.driversNeedFrames() ? ' · catching up' : pace < 0.95 ? ' · slow' : '';
+    const nextMark = behind ? ' · catching up' : pace < 0.95 ? ' · slow' : '';
     if (nextMark !== mark) {
       mark = nextMark;
       clock.title = mark === ' · slow' ? 'This computer is busy. The film is the same, only slower.' : mark === ' · catching up' ? 'The physics is catching up with the time bar.' : '';
