@@ -340,7 +340,7 @@ export function mountLanding(root: HTMLElement, options: LandingOptions): void {
 
   const page = h(
     'div',
-    { class: 'landing theme-dark' },
+    { class: 'landing theme-site' },
     h(
       'header',
       { class: 'land-bar' },

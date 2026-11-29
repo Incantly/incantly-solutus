@@ -31,7 +31,7 @@ export function mountExamplesPage(root: HTMLElement, options: ExamplesPageOption
   const gallery = createGallery({ examples: EXAMPLES, heading: 'Examples', onPick: open, ...(topic ? { topic } : {}) });
   const page = h(
     'div',
-    { class: 'landing theme-dark examples-page' },
+    { class: 'landing theme-site examples-page' },
     h(
       'header',
       { class: 'land-bar' },

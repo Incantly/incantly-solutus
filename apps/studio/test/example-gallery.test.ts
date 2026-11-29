@@ -201,7 +201,7 @@ describe('where the gallery shows (R3)', () => {
   it('the landing page links to the examples page and shows the recent examples; a card opens the studio with it (R3.1)', () => {
     const started: [AppModeId | undefined, string | undefined][] = [];
     mountLanding(fresh(), { onStart: (mode, example) => started.push([mode, example]) });
-    expect(root?.querySelector('.theme-dark')).not.toBeNull();
+    expect(root?.querySelector('.theme-site')).not.toBeNull();
     expect((root?.querySelector('a.land-examples-btn') as HTMLAnchorElement).getAttribute('href')).toBe('./examples.html');
     expect(root?.querySelector('.ex-search')).toBeNull();
     const recent = [...(root?.querySelectorAll<HTMLElement>('.land-recent .ex-card') ?? [])].map((c) => c.dataset['example']);
