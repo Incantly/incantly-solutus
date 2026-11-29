@@ -37,6 +37,7 @@ import type { ToolStrip } from './tools-ui';
 import type { ProbCalc } from './probcalc';
 import type { DataLab } from './datalab';
 import { EXAMPLES, examplesFor } from './examples';
+import { createGallery } from './gallery';
 import { drawsOnGraph, mountExpressions } from './expressions';
 import type { ExpressionList } from './expressions';
 import { mountGraph, mountSpace } from '@incantly/sdk/screen';
@@ -277,22 +278,28 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
 
   const undoBtn = btn('↶', 'icon-btn', 'Undo', () => api.undo());
   const redoBtn = btn('↷', 'icon-btn', 'Redo', () => api.redo());
-  const examples = el('select', { class: 'examples', 'aria-label': 'Open an example' });
-  /** The menu lists the examples made for the app in use (.kiro/specs/mode-examples R1). */
-  const fillExamples = (mode: AppModeId, title: (m: AppModeId) => string): void => {
-    examples.replaceChildren(el('option', { value: '' }, 'Examples…'));
-    const groups = examplesFor(mode);
-    for (const g of groups) {
-      const into = groups.length > 1 ? el('optgroup', { label: title(g.group) }) : examples;
-      for (const e of g.examples) into.append(el('option', { value: e.id }, e.title));
-      if (into !== examples) examples.append(into);
-    }
-    examples.hidden = groups.length === 0;
-  };
-  examples.addEventListener('change', () => {
-    if (examples.value) api.loadExample(examples.value);
-    examples.value = '';
+  /** The gallery of the examples made for the app in use, in a dialog (.kiro/specs/example-gallery R3.2). */
+  const exDialog = el('dialog', { class: 'ex-dialog', 'aria-label': 'Examples' });
+  const gallery = createGallery({
+    examples: [],
+    heading: 'Examples',
+    onPick: (e) => {
+      exDialog.close();
+      api.loadExample(e.id);
+    },
   });
+  exDialog.append(btn('✕', 'icon-btn ex-close', 'Close the examples', () => exDialog.close()), el('a', { class: 'ex-page-link', href: './examples.html' }, 'All examples page →'), gallery.element);
+  const examples = btn('Examples', 'tool-btn examples', 'Open an example', () => {
+    if (typeof exDialog.showModal === 'function') exDialog.showModal();
+    else exDialog.setAttribute('open', '');
+    gallery.focusSearch();
+  });
+  const fillExamples = (mode: AppModeId): void => {
+    const list = examplesFor(mode).flatMap((g) => g.examples);
+    gallery.setExamples(list);
+    examples.dataset['count'] = String(list.length);
+    examples.hidden = list.length === 0;
+  };
   /** One side panel at a time: opening one closes the others. */
   const closeOthers = (keep: 'lab' | 'calc' | 'cas' | 'sheet'): void => {
     if (keep !== 'lab' && lab.isOpen()) lab.close();
@@ -576,7 +583,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
   };
   const main = el('div', { class: 'workspace' }, panel, split, graph.element, space3.element, sheet.element, lab.element, calc.element, cas.element, boardHost);
   const appEl = el('div', { class: 'app' }, top, main);
-  root.replaceChildren(appEl, dialog, help, ...files.dialogs);
+  root.replaceChildren(appEl, dialog, help, exDialog, ...files.dialogs);
 
   // dragging the divider resizes the expression list
   split.addEventListener('pointerdown', (e) => {
@@ -802,11 +809,10 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     // the scientific keyboard is always shown (ui 2)
     if (sci) keyboard.open();
   };
-  const titleOf = (id: AppModeId): string => modes.i18n.t(`mode.${id}.title`);
-  fillExamples(modes.mode.id, titleOf);
+  fillExamples(modes.mode.id);
   modes.onChange((m) => {
     voice.setAvailable(talkable(m));
-    fillExamples(m.id, titleOf);
+    fillExamples(m.id);
     keyboard.setMode(m);
     exam.setMode(m);
     sciShown();
@@ -868,6 +874,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       say(r.ok ? r.message : r.error.message);
     },
     dispose() {
+      gallery.destroy();
       sound.dispose();
       voice.dispose();
       document.removeEventListener('pointerdown', firstGesture, true);
