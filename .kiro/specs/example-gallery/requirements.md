@@ -20,7 +20,7 @@ The product owner asked (2026-11-29) for a gallery of examples in place of the p
 
 ### R3. Where the gallery shows
 
-1. The landing page has an Examples button in its top bar and an Examples section after the first part. A card there opens the studio in the example's first app with the example loaded.
+1. The gallery has its own page, `examples.html` (studio-landing R4); the landing page links to it and shows only a row of recent examples. A card opens the studio in the example's first app with the example loaded.
 2. The studio's top bar has an Examples button in place of the drop-down. It opens the gallery in a dialog with the examples for the app in use (Classic: all, in topic sections); Esc or the close button closes it.
 3. `?mode=<app>&example=<id>` opens the studio with that example loaded.
 

@@ -288,7 +288,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       api.loadExample(e.id);
     },
   });
-  exDialog.append(btn('✕', 'icon-btn ex-close', 'Close the examples', () => exDialog.close()), gallery.element);
+  exDialog.append(btn('✕', 'icon-btn ex-close', 'Close the examples', () => exDialog.close()), el('a', { class: 'ex-page-link', href: './examples.html' }, 'All examples page →'), gallery.element);
   const examples = btn('Examples', 'tool-btn examples', 'Open an example', () => {
     if (typeof exDialog.showModal === 'function') exDialog.showModal();
     else exDialog.setAttribute('open', '');

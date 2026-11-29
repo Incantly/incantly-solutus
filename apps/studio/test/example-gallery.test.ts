@@ -5,7 +5,8 @@ import type { Example } from '../src/examples';
 import { SECTION_CARDS, createGallery, matches } from '../src/gallery';
 import { ThumbQueue } from '../src/thumbs';
 import type { Thumb } from '../src/thumbs';
-import { mountLanding } from '../src/landing';
+import { RECENT_EXAMPLES, mountLanding } from '../src/landing';
+import { mountExamplesPage, studioUrl } from '../src/examples-page';
 import { mountStudio } from '../src/studio-page';
 import type { Mounted } from '../src/studio-page';
 import type { AppModeId } from '@incantly/modes';
@@ -197,14 +198,36 @@ describe('where the gallery shows (R3)', () => {
     expect(root?.querySelector('.status')?.textContent).toContain('rag doll');
   });
 
-  it('the landing page has an Examples button and section; a card opens the studio with the example (R3.1)', () => {
+  it('the landing page links to the examples page and shows the recent examples; a card opens the studio with it (R3.1)', () => {
     const started: [AppModeId | undefined, string | undefined][] = [];
     mountLanding(fresh(), { onStart: (mode, example) => started.push([mode, example]) });
-    expect(root?.querySelector('.land-examples-btn')?.textContent).toBe('Examples');
-    const section = root?.querySelector('section.land-examples') as HTMLElement;
-    expect(section.querySelectorAll('.ex-section').length).toBeGreaterThan(5);
-    (section.querySelector('.ex-chip[data-topic="waves"]') as HTMLButtonElement).click();
-    (section.querySelector('.ex-card[data-example="gravity-well-3d"]') as HTMLButtonElement).click();
+    expect(root?.querySelector('.theme-dark')).not.toBeNull();
+    expect((root?.querySelector('a.land-examples-btn') as HTMLAnchorElement).getAttribute('href')).toBe('./examples.html');
+    expect(root?.querySelector('.ex-search')).toBeNull();
+    const recent = [...(root?.querySelectorAll<HTMLElement>('.land-recent .ex-card') ?? [])].map((c) => c.dataset['example']);
+    expect(recent).toEqual([...RECENT_EXAMPLES]);
+    (root?.querySelector('.land-recent .ex-card[data-example="gravity-well-3d"]') as HTMLButtonElement).click();
     expect(started).toEqual([['graphing3d', 'gravity-well-3d']]);
+  });
+
+  it('the landing has a tile per app, a panel per part, the principles and a closing Start (studio-landing R3)', () => {
+    const started: (AppModeId | undefined)[] = [];
+    mountLanding(fresh(), { onStart: (mode) => started.push(mode) });
+    expect([...(root?.querySelectorAll<HTMLElement>('.land-tile') ?? [])].map((t) => t.dataset['mode'])).toEqual(['graphing', 'geometry', 'graphing3d', 'probability', 'scientific', 'cas', 'notes', 'classic']);
+    expect(root?.querySelectorAll('.land-panel').length).toBe(8);
+    expect(root?.querySelectorAll('.land-card').length).toBe(4);
+    expect(root?.querySelector('.land-closing h2')?.textContent).toBe('Try Incantly now.');
+    (root?.querySelector('.land-tile[data-mode="graphing3d"]') as HTMLButtonElement).click();
+    expect(started).toEqual(['graphing3d']);
+  });
+
+  it('the examples page has the whole gallery, opens on ?topic=, and a card goes to the studio (studio-landing R4)', () => {
+    const opened: string[] = [];
+    const g = mountExamplesPage(fresh(), { open: (e) => opened.push(studioUrl(e)), search: '?topic=bodies' });
+    expect(root?.querySelector('.examples-page .ex-search')).not.toBeNull();
+    expect([...(root?.querySelectorAll<HTMLElement>('.ex-section') ?? [])].map((s) => s.dataset['topic'])).toEqual(['bodies']);
+    (root?.querySelector('.ex-card[data-example="physics-ragdoll"]') as HTMLButtonElement).click();
+    expect(opened).toEqual(['./?mode=geometry&example=physics-ragdoll']);
+    g.destroy();
   });
 });

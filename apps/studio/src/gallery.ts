@@ -29,6 +29,10 @@ export interface GalleryOptions {
   readonly thumbs?: ThumbQueue;
   /** A heading above the search box. */
   readonly heading?: string;
+  /** One row of cards: no search, no topics, no sections (the landing's recent examples). */
+  readonly plain?: boolean;
+  /** The topic shown first (the examples page's `?topic=`). */
+  readonly topic?: TopicId;
 }
 
 export interface Gallery {
@@ -67,7 +71,7 @@ export function createGallery(options: GalleryOptions): Gallery {
   const thumbs = options.thumbs ?? pageThumbs;
   let examples = options.examples;
   let query = '';
-  let topic: TopicId | 'all' = 'all';
+  let topic: TopicId | 'all' = options.topic ?? 'all';
   const opened = new Set<TopicId>();
   const onScreen = new Set<Element>();
   const watch =
@@ -89,13 +93,15 @@ export function createGallery(options: GalleryOptions): Gallery {
   const chips = h('div', { class: 'ex-topics', role: 'toolbar', 'aria-label': 'Topics' });
   const body = h('div', { class: 'ex-body' });
   const live = h('p', { class: 'ex-count', 'aria-live': 'polite' });
-  const element = h(
-    'section',
-    { class: 'ex-gallery', 'aria-label': 'Examples' },
-    h('div', { class: 'ex-head' }, ...(options.heading ? [h('h2', {}, options.heading)] : []), input, live),
-    chips,
-    body,
-  );
+  const element = options.plain === true
+    ? h('section', { class: 'ex-gallery plain', 'aria-label': 'Examples' }, body)
+    : h(
+        'section',
+        { class: 'ex-gallery', 'aria-label': 'Examples' },
+        h('div', { class: 'ex-head' }, ...(options.heading ? [h('h2', {}, options.heading)] : []), input, live),
+        chips,
+        body,
+      );
 
   const show = (pic: HTMLElement, t: Thumb, e: Example): void => {
     pic.replaceChildren();
@@ -160,7 +166,8 @@ export function createGallery(options: GalleryOptions): Gallery {
       if (n > 0) chip(t.id, t.title, n, t.color);
     }
     body.replaceChildren();
-    for (const t of TOPICS) {
+    if (options.plain === true) body.append(h('div', { class: 'ex-grid' }, ...found.map(card)));
+    else for (const t of TOPICS) {
       const list = groups.get(t.id);
       if (!list || (topic !== 'all' && topic !== t.id)) continue;
       const all = query !== '' || topic === t.id || opened.has(t.id);
