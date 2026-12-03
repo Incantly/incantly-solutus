@@ -16,6 +16,7 @@ import { studioBoardAgent } from './board-agent';
 import type { StudioBoardAgent } from './board-agent';
 import { createAiChoice } from './ai-choice';
 import { aiSettingsTab } from './ai-tab';
+import { mountAgentDock } from './agent-dock';
 import { probeServer } from './server';
 import { mountVoice } from './voice-ui';
 import type { VoiceUi } from './voice-ui';
@@ -763,6 +764,19 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     settingsTabs: [aiTab],
   }, opts.mode ?? 'classic');
   modeRef.current = modes;
+  // one agent chat beside every app (.kiro/specs/agent-dock R1); on the Board it is the board's agent
+  const dock = mountAgentDock({
+    ai,
+    session,
+    mode: () => modes.mode.id,
+    board: () => (boardPane.isOpen() ? boardRef.current : undefined),
+    openBoard: () => {
+      if (!boardPane.isOpen()) modes.setMode('notes');
+      return boardPane.isOpen() ? boardRef.current : undefined;
+    },
+  });
+  main.append(dock.element);
+  topRight.prepend(dock.button);
   // the voice lesson (teacher design 8): the Talk button in the views that hold a figure or the board
   const voice = mountVoice({
     target: () => figureLesson(session, () => modes.mode.id),
@@ -889,6 +903,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     },
     dispose() {
       gallery.destroy();
+      dock.dispose();
       aiTab.dispose();
       agentHolder.current?.dispose();
       sound.dispose();

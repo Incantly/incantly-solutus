@@ -2493,3 +2493,15 @@ Machines that were written as flags or direct writes are now tables over `transi
 | `FIGURE_MACHINE` | `packages/tiptap/src/node-view.ts` | see T1 | |
 
 Marks that do not depend on each other are grouped in named records instead of loose flags: the physics drivers' `coneFacts`, `advanceFacts` and `doing`, the checker's `found` and `context`, the figure view's `frameLoop` and `layers`, the event hub's `queued`. The smoke grids' `staticDirty` became a count of wall moves (`markWallsAgain`), and the figure's `@clock` and `@solver` caches keep the item they were read from instead of a "read" flag.
+
+## studio: the agent dock (`DOCK_MACHINE`, `apps/studio/src/agent-dock.ts`, .kiro/specs/agent-dock)
+
+| From | ask | answer | cancel | send | act | done | stop |
+|---|---|---|---|---|---|---|---|
+| idle | asking | | | thinking | | | |
+| asking | | thinking | idle | | | | |
+| thinking | | | | | drawing | idle | idle |
+| drawing | | | | | drawing | idle | idle |
+
+`asking`: an approval card waits ("graph or drawn on the board?"). `thinking` until the agent changes the figure or the
+board, then `drawing`. A new message while asking cancels the card.

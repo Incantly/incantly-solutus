@@ -1303,6 +1303,9 @@ export function mountBoardView(options: BoardViewOptions): BoardResult<BoardView
   const onCut = (e: ClipboardEvent): void => copied(e, true);
   const onPaste = (e: ClipboardEvent): void => {
     if (editor.state !== 'closed' || e.target === field) return;
+    // a paste into a text box on the board (the agent's input, a menu's field) is that box's, not the board's
+    const target = e.target as HTMLElement | null;
+    if (target !== null && (target.isContentEditable || target.closest('input, textarea, select, [contenteditable]') !== null)) return;
     const clip = e.clipboardData;
     if (clip === null) return;
     const picture = Array.from(clip.files).find((f) => f.type.startsWith('image/'));
