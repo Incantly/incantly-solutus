@@ -14,7 +14,7 @@
 import { StateMachine } from '@incantly/kernel';
 import type { MachineTable } from '@incantly/kernel';
 import { streamTeach } from './teach-client';
-import type { FilmControl, TeachContext, TeachTurn } from './teach-client';
+import type { FilmControl, TeachContext, TeachSend, TeachTurn } from './teach-client';
 
 export type VoiceState = 'idle' | 'listening' | 'thinking' | 'speaking';
 export type VoiceMove = 'listen' | 'heard' | 'stop' | 'type' | 'play' | 'wait' | 'drained' | 'fail';
@@ -86,6 +86,8 @@ export interface VoiceOptions {
   /** True where the recogniser works, so a panel shows the microphone. */
   readonly canListen?: boolean;
   readonly fetch?: typeof fetch;
+  /** The model choice for this turn: GPT-6 Luna sends the OpenAI model and key; Free models send nothing. */
+  readonly extras?: () => TeachSend;
   /** Called after every change of state or transcript. */
   readonly onChange?: () => void;
   /** Hears a refused move of the machine (a bug). */
@@ -336,7 +338,7 @@ export class VoiceLesson {
     const said: string[] = [];
     try {
       const request = { ...target.context(), text, history: this.#historyNow() };
-      for await (const ev of streamTeach(request, run.controller.signal, this.#options.fetch)) {
+      for await (const ev of streamTeach(request, run.controller.signal, this.#options.fetch, this.#options.extras?.())) {
         if (this.#run !== run) return;
         if ('say' in ev) {
           said.push(ev.say);

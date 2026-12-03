@@ -172,15 +172,18 @@ The benches use the fake model, so they measure our code only.
 
 ## 9.5 The board's agent on OpenAI (.kiro/specs/board-openai)
 
-`POST /v1/board/ask` takes an optional `model: { "provider": "openai", "id": "gpt-6-luna" }`. Without it the free
+`POST /v1/board/ask` and `POST /v1/teach` take an optional `model: { "provider": "openai", "id": "gpt-6-luna" }`. Without it the free
 models answer, as before. With it the server builds a client for that one model, for that one call: the key is the
 request's `x-openai-key` header (the person's own, typed in the studio's Settings → AI), else `OPENAI_API_KEY`, else
 `key_missing`. The id must be on `OPENAI_MODELS` (default `gpt-6-luna` only), else `model_not_allowed`. The call goes to
 `https://api.openai.com/v1/chat/completions`, streamed, with the same messages, tools and picture parts as OpenRouter's,
 no temperature, and `reasoning_effort: "none"` when tools are sent (GPT-6 Luna calls tools in Chat Completions only so).
+A request may also send `reasoning`: `none`, `low`, `medium`, `high`, `xhigh` or `max`. Omitted means `none`. Any other level with tools
+goes to `POST /v1/responses` with `reasoning.effort`, because Chat Completions refuses function tools unless the effort is `none`.
 A 401 or 403 is `key_invalid`; a 429 is `model_busy`. The rate limit and the daily cap count these calls. The key is
 read once per call and sent only in `Authorization`; it is in no log line, error or answer. `GET /v1/health` gives
-`openai: { models, keySet }`. Every other route uses only the free models.
+`openai: { models, keySet }`. The studio sends that model on the board and on teach when GPT-6 Luna is the choice in
+Settings → AI. Every other route uses only the free models.
 
 ## 10. Open questions
 

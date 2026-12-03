@@ -57,6 +57,8 @@ export const CSS = `
 .ib-menu-icon{display:inline-flex;width:20px;height:20px}
 .ib-figures{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .ib-card{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #cbd5e1}
+.ib-card[data-space] .ib-card-host{pointer-events:auto;cursor:grab}
+.ib-card[data-space] .ib-card-host:active{cursor:grabbing}
 .ib-card-pic,.ib-card-host{position:absolute;inset:0;width:100%;height:100%}
 .ib-card-pic{object-fit:fill;user-select:none}
 .ib-card-host[hidden],.ib-card-pic[hidden],.ib-card-badge[hidden]{display:none}

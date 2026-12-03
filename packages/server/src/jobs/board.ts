@@ -15,7 +15,7 @@ import type { ChatImage } from '@incantly/teacher';
 import { badRequest, fromStreamError, keyMissing, modelNotAllowed, modelUnavailable, serverError, superseded as supersededError, tooLarge } from '../errors';
 import type { ServerError } from '../errors';
 import { BODY_LIMIT, checkPicture } from '../http/body';
-import { openAiClient } from '../providers/openai';
+import { openAiClient, reasoningEffort } from '../providers/openai';
 import type { ModelClient } from '@incantly/teacher';
 import type { Context } from './context';
 import { TURN_MS, jobSignal, meteredClient } from './model';
@@ -135,7 +135,7 @@ export const OPENAI_KEY_CHARS = 512;
 /**
  * The client of this request (.kiro/specs/board-openai R4.1, R3.3, R3.4): the free models without `model`; with
  * `model: { provider: "openai", id }` a one-model OpenAI client holding the person's key (`x-openai-key`), else the
- * server's. The key stays in that client's closure for the call and is never logged.
+ * server's. The key stays in that client's closure for the call and is never logged. `/v1/teach` uses the same choice.
  */
 export function boardClient(ctx: Context): ModelClient | ServerError {
   const model = ctx.body['model'];
@@ -150,7 +150,10 @@ export function boardClient(ctx: Context): ModelClient | ServerError {
   if (sent !== undefined && (sent.length > OPENAI_KEY_CHARS || !/^[\x21-\x7e]+$/.test(sent))) return badRequest('The OpenAI key is not a key.', 'Paste it again in Settings → AI.');
   const key = sent !== undefined && sent !== '' ? sent : ctx.settings.secrets.openai();
   if (key === undefined) return keyMissing();
-  return openAiClient(id, { apiKey: () => key, ...(ctx.openaiFetch !== undefined ? { fetch: ctx.openaiFetch } : {}) });
+  const named = ctx.body['reasoning'];
+  const effort = named === undefined ? 'none' : reasoningEffort(named);
+  if (effort === undefined) return badRequest('"reasoning" must be none, low, medium, high, xhigh or max.');
+  return openAiClient(id, { apiKey: () => key, effort, ...(ctx.openaiFetch !== undefined ? { fetch: ctx.openaiFetch } : {}) });
 }
 
 export async function boardAsk(ctx: Context): Promise<void> {

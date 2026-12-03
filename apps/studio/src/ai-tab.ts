@@ -19,6 +19,9 @@ export interface AiTab extends SettingsTab {
 export function aiSettingsTab(ai: AiChoice): AiTab {
   const model = h('select', { id: 'set-ai-model', class: 'ai-model' });
   model.addEventListener('change', () => ai.set(model.value));
+  const effort = h('select', { id: 'set-ai-effort', class: 'ai-effort' });
+  effort.addEventListener('change', () => ai.setEffort(effort.value));
+  const effortRow = h('div', { class: 'setting-row', 'data-setting': 'ai-effort' }, h('label', { for: 'set-ai-effort', class: 'setting-label' }, 'Thinking'), effort);
   const key = h('input', { type: 'password', id: 'set-ai-key', class: 'ai-key', autocomplete: 'off', spellcheck: 'false', placeholder: 'sk-…' });
   const save = h('button', { type: 'button', class: 'tool-btn ai-key-save' }, 'Save');
   const remove = h('button', { type: 'button', class: 'tool-btn ai-key-remove' }, 'Remove');
@@ -40,7 +43,8 @@ export function aiSettingsTab(ai: AiChoice): AiTab {
     'div',
     { class: 'ai-tab' },
     h('div', { class: 'setting-row', 'data-setting': 'ai-model' }, h('label', { for: 'set-ai-model', class: 'setting-label' }, 'Board agent model'), model),
-    h('p', { class: 'ai-help' }, 'Free models run on our server at no cost. An OpenAI model needs an OpenAI key, and each answer costs you a little (GPT-6 Luna: $0.10 in, $0.50 out per million tokens).'),
+    effortRow,
+    h('p', { class: 'ai-help' }, 'Free models run on our server at no cost. An OpenAI model needs an OpenAI key, and each answer costs you a little (GPT-6 Luna: $0.10 in, $0.50 out per million tokens). None is the fastest. Low and above let GPT-6 Luna think before it draws.'),
     h('div', { class: 'setting-row', 'data-setting': 'ai-key' }, h('label', { for: 'set-ai-key', class: 'setting-label' }, 'OpenAI key'), key),
     h('div', { class: 'ai-key-actions' }, save, remove),
     saved,
@@ -50,6 +54,9 @@ export function aiSettingsTab(ai: AiChoice): AiTab {
   const sync = (): void => {
     model.replaceChildren(...ai.options().map((o) => h('option', { value: o.value }, o.label)));
     model.value = ai.value();
+    effort.replaceChildren(...ai.efforts().map((o) => h('option', { value: o.id }, o.label)));
+    effort.value = ai.effort();
+    effortRow.hidden = ai.openaiModel() === undefined;
     const hint = ai.keyHint();
     saved.textContent = hint === undefined ? 'No key saved.' : `Saved key: ${hint}`;
     remove.disabled = hint === undefined;

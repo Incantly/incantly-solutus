@@ -15,10 +15,10 @@ import { createHeadlessApp } from '@incantly/sdk';
 import type { Ticker } from '@incantly/sdk';
 import { liveTurn } from '@incantly/teacher';
 import type { BoardRequestData, HistoryItem } from '@incantly/teacher';
-import { badRequest, fromStreamError, modelUnavailable, superseded as supersededError, tooLarge, turnLimitFromStream } from '../errors';
+import { badRequest, fromStreamError, superseded as supersededError, tooLarge, turnLimitFromStream } from '../errors';
 import type { ServerError } from '../errors';
 import type { Context } from './context';
-import { readItems } from './board';
+import { boardClient, readItems } from './board';
 import { SCRIPT_CHARS } from './figure';
 import { TURN_MS, jobSignal, meteredClient } from './model';
 
@@ -44,6 +44,8 @@ export interface TeachRequest {
   readonly t: number;
   readonly board?: BoardRequestData;
   readonly history: readonly HistoryItem[];
+  /** Our words, outside what the person wrote, so they are an instruction. Omitted when this turn has none. */
+  readonly instruction?: string;
 }
 
 function readHistory(raw: unknown): HistoryItem[] | ServerError {
@@ -90,15 +92,19 @@ export function readTeachRequest(body: Record<string, unknown>): TeachRequest | 
   if (failed(board)) return board;
   const history = readHistory(body['history']);
   if (failed(history)) return history;
-  return { text, mode: mode as keyof typeof MODES, script, t, ...(board !== undefined ? { board } : {}), history };
+  const instruction = body['instruction'];
+  if (instruction !== undefined && typeof instruction !== 'string') return badRequest('"instruction" must be text.');
+  if (typeof instruction === 'string' && instruction.length > 2000) return tooLarge('"instruction"', 2000);
+  return { text, mode: mode as keyof typeof MODES, script, t, ...(board !== undefined ? { board } : {}), history, ...(typeof instruction === 'string' && instruction.trim() !== '' ? { instruction } : {}) };
 }
 
 export async function teach(ctx: Context): Promise<void> {
   const { job, body } = ctx;
   const read = readTeachRequest(body);
   if (failed(read)) return job.refuse(read);
-  const client = ctx.client;
-  if (client === undefined) return job.refuse(modelUnavailable());
+  // the same choice as the board: free models, or the OpenAI model named in the body (GPT-6 Luna)
+  const client = boardClient(ctx);
+  if (failed(client)) return job.refuse(client);
   const budget = ctx.limiter.checkDailyBudget();
   if (!budget.ok) return job.refuse(budget);
   const superseded = new AbortController();
@@ -117,6 +123,7 @@ export async function teach(ctx: Context): Promise<void> {
         ...(read.board !== undefined ? { board: read.board } : {}),
         text: read.text,
         history: read.history,
+        ...(read.instruction !== undefined ? { instruction: read.instruction } : {}),
         signal,
         now: ctx.now,
         limits: { ms: TURN_MS },

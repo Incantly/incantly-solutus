@@ -2500,8 +2500,18 @@ Marks that do not depend on each other are grouped in named records instead of l
 |---|---|---|---|---|---|---|---|
 | idle | asking | | | thinking | | | |
 | asking | | thinking | idle | | | | |
-| thinking | | | | | drawing | idle | idle |
+| thinking | asking | | | | drawing | idle | idle |
 | drawing | | | | | drawing | idle | idle |
 
-`asking`: an approval card waits ("graph or drawn on the board?"). `thinking` until the agent changes the figure or the
-board, then `drawing`. A new message while asking cancels the card.
+`asking`: the agent has sent its own questions and is waiting. It writes them; nothing here is a fixed list. A question
+is one pick, any that apply, or a blank to fill in. `thinking` until the agent changes the figure or the board, then
+`drawing`. From `thinking`, `ask` goes to `asking` when the agent did ask. A new message while asking cancels the card.
+The steps row on a reply is closed until the person opens it: that is part of the message, not a state of this machine.
+A reply that arrives whole is typed onto the screen after the job has returned to `idle`.
+
+The microphone beside the prompt is its own machine, `HEAR_MACHINE`: `idle` and `hearing`. `start` opens the browser's
+speech recognition and it stays on, writing words into the box, until `stop`. `stop` is the button again. Sending a
+message leaves it on. Where the browser has no speech recognition the button is not shown.
+
+Each app keeps its own chats. Switching app shows that app's chat and leaves the one in progress writing to the chat
+it started in. The dock stays open.

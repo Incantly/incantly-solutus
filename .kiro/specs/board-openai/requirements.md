@@ -35,10 +35,13 @@ in Chat Completions only with `reasoning_effort` set to `none`; $0.10 in and $0.
 
 ### R4. The server
 
-1. `POST /v1/board/ask` takes an optional `model: { provider: "openai", id }`. Without it, the free models answer, as
-   today.
+1. `POST /v1/board/ask` and `POST /v1/teach` take an optional `model: { provider: "openai", id }`. Without it, the free
+   models answer, as today. The studio sends it on both when GPT-6 Luna is the choice.
 2. An OpenAI call goes to `https://api.openai.com/v1/chat/completions`, streamed, with the board's tools, the picture
    when there is one, and `reasoning_effort: "none"` when tools are sent (R0 source). No temperature is sent.
+   The studio's Thinking control sends `reasoning` (`none`, `low`, `medium`, `high`, `xhigh`, `max`). `none` is the
+   default and stays on Chat Completions. Any other level with tools uses `POST /v1/responses`, because Chat
+   Completions refuses function tools unless the effort is `none`.
 3. The rate limit and the daily model-call cap count OpenAI calls the same as free ones.
 4. `GET /v1/health` lists the OpenAI models and whether the server has its own key, never the key.
 5. A preflight allows the `x-openai-key` header.

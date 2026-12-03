@@ -9,6 +9,7 @@ import type { StorageLike } from '@incantly/modes';
 
 export const MODEL_KEY = 'incantly.ai-model';
 export const OPENAI_KEY = 'incantly.openai-key';
+export const EFFORT_KEY = 'incantly.ai-reasoning';
 
 /** The free OpenRouter models, as the server tries them. */
 export const FREE = 'free';
@@ -22,6 +23,20 @@ export interface AiModel {
 /** GPT-6 Luna, offered before the server has said its list (board-openai R1.2). */
 export const DEFAULT_OPENAI: readonly AiModel[] = [{ id: 'gpt-6-luna', label: 'GPT-6 Luna' }];
 
+/** How much GPT-6 Luna thinks before it answers. `none` is the only level that draws through Chat Completions. */
+export const EFFORTS = [
+  { id: 'none', label: 'None' },
+  { id: 'low', label: 'Low' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'high', label: 'High' },
+  { id: 'xhigh', label: 'Extra high' },
+  { id: 'max', label: 'Max' },
+] as const;
+
+export type Effort = (typeof EFFORTS)[number]['id'];
+
+const effortOf = (raw: string | null): Effort => (EFFORTS.some((e) => e.id === raw) ? (raw as Effort) : 'none');
+
 /** What the agent runs on: `free`, or `openai:<id>`. */
 export type ModelChoice = typeof FREE | `openai:${string}`;
 
@@ -33,6 +48,12 @@ export interface AiChoice {
   value(): ModelChoice;
   /** The OpenAI model picked, or undefined for the free models. */
   openaiModel(): AiModel | undefined;
+  /** How much an OpenAI model thinks. Free models ignore it. */
+  effort(): Effort;
+  /** The thinking levels, in order. */
+  efforts(): readonly { readonly id: Effort; readonly label: string }[];
+  /** Picks a thinking level; one that is not a level is ignored. */
+  setEffort(value: string): void;
   /** Picks a choice; one not offered is ignored. */
   set(value: string): void;
   /** The choices offered, in order: the free models, then each OpenAI model. */
@@ -69,11 +90,12 @@ const read = (s: StorageLike | null, k: string): string | null => {
 
 export function createAiChoice(storage: StorageLike | null): AiChoice {
   // the page's copy: storage may refuse a write (full, private), and then this copy holds for the page
-  const data: { choice: string; key: string | null; models: readonly AiModel[]; serverKey: boolean } = {
+  const data: { choice: string; key: string | null; models: readonly AiModel[]; serverKey: boolean; effort: Effort } = {
     choice: read(storage, MODEL_KEY) ?? FREE,
     key: read(storage, OPENAI_KEY),
     models: DEFAULT_OPENAI,
     serverKey: false,
+    effort: effortOf(read(storage, EFFORT_KEY)),
   };
   const listeners = new Set<() => void>();
   const changed = (): void => {
@@ -93,6 +115,16 @@ export function createAiChoice(storage: StorageLike | null): AiChoice {
   const api: AiChoice = {
     value,
     openaiModel: () => modelOf(value()),
+    effort: () => data.effort,
+    efforts: () => EFFORTS,
+    setEffort(v) {
+      const next = effortOf(v);
+      if (next === data.effort && v === next) return;
+      if (!EFFORTS.some((e) => e.id === v)) return;
+      data.effort = next;
+      write(EFFORT_KEY, next);
+      changed();
+    },
     set(v) {
       if (v !== FREE && modelOf(v) === undefined) return;
       if (v === data.choice) return;
@@ -135,7 +167,10 @@ export function createAiChoice(storage: StorageLike | null): AiChoice {
     extras() {
       const m = modelOf(value());
       if (m === undefined) return {};
-      return { fields: { model: { provider: 'openai', id: m.id } }, ...(data.key !== null ? { headers: { 'x-openai-key': data.key } } : {}) };
+      return {
+        fields: { model: { provider: 'openai', id: m.id }, ...(data.effort === 'none' ? {} : { reasoning: data.effort }) },
+        ...(data.key !== null ? { headers: { 'x-openai-key': data.key } } : {}),
+      };
     },
     subscribe(fn) {
       listeners.add(fn);

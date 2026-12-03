@@ -488,34 +488,43 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     if (!space3Ref.current?.element.hidden) space3Ref.current?.redraw();
     running = raf(tick);
   };
+  const showPlay = (on: boolean): void => {
+    play.textContent = on ? '❚❚' : '▶';
+    play.title = on ? 'Pause' : 'Play';
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  };
+  const startLoop = (): void => {
+    if (running) return;
+    lastNow = undefined;
+    running = raf(tick);
+    showPlay(true);
+  };
+  const stopLoop = (): void => {
+    if (!running) return;
+    caf(running);
+    running = 0;
+    showPlay(false);
+  };
   const toggleClock = (): void => {
-    if (running) {
-      caf(running);
-      running = 0;
-      session.pause();
-      play.textContent = '▶';
-      play.title = 'Play';
-    } else {
-      session.play();
-      lastNow = undefined;
-      running = raf(tick);
-      play.textContent = '❚❚';
-      play.title = 'Pause';
-    }
+    if (session.playing() || running) session.pause();
+    else session.play();
   };
   scrub.addEventListener('input', () => session.setTime(Number(scrub.value)));
   const syncClock = (): void => {
     const has = session.hasClock();
     clock.hidden = !has;
     if (!has) {
-      if (running) toggleClock();
+      stopLoop();
+      if (session.playing()) session.pause();
       return;
     }
     const { from, to } = session.range();
     scrub.min = String(from);
-    scrub.max = String(to);
+    scrub.max = String(Number.isFinite(to) ? to : from + 10);
     scrub.value = String(session.time());
     readout.textContent = `t = ${session.time().toFixed(2)} s`;
+    if (session.playing()) startLoop();
+    else stopLoop();
   };
 
   /* ------------------------------ layout ------------------------------ */
@@ -782,6 +791,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     target: () => figureLesson(session, () => modes.mode.id),
     // on the board the Talk panel holds a lesson (lesson design 6); in a graph or geometry view it is the single-turn voice
     conversation: () => (boardPane.isOpen() && boardRef.current !== undefined ? boardConversation(boardRef.current) : undefined),
+    extras: () => ai.extras(),
   });
   const talkable = (m: { readonly views: { readonly available: readonly string[] } }): boolean => m.views.available.includes('graphics') || m.views.available.includes('board');
   voice.setAvailable(talkable(modes.mode));
@@ -845,6 +855,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     exam.setMode(m);
     sciShown();
     placeClock();
+    dock.followScene();
   });
   /** The play bar sits under the list; with no list (geometry) it floats on the graph, so films can still play. */
   const foot = panel.querySelector('.panel-foot');

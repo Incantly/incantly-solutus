@@ -6,7 +6,7 @@
 |---|---|---|
 | Settings | `packages/server/src/env.ts` | `OPENAI_MODELS` (default `gpt-6-luna`), `OPENAI_API_KEY` behind `secrets.openai()`; no `:free` rule for this list |
 | Provider | `packages/server/src/providers/openai.ts` | One OpenAI model as a `ModelOpener`, reusing the chat-completions wire format and the stream parser |
-| Board route | `packages/server/src/jobs/board.ts` | Reads `model`, picks the key (header, then server), builds a one-model client, meters it |
+| Board route | `packages/server/src/jobs/board.ts` | Reads `model`, picks the key (header, then server), builds a one-model client, meters it. `/v1/teach` uses the same reader |
 | Health | `packages/server/src/jobs/health.ts` | `openai: { models, keySet }` |
 | CORS | `packages/server/src/http/cors.ts` | Preflight allows `x-openai-key` |
 | Transport | `packages/board/src/web/agent-http.ts` | `httpAgentTransport(server, fetch, extra)`: `extra()` gives headers and body fields for each request |

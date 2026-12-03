@@ -410,7 +410,10 @@ export function mountAppModes(p: ModeHostParts, initial: AppModeId = 'classic'):
         applyLayout();
         return { ok: true, kept: p.session.figure.objects().length, dropped: [], viewsChanged: [] };
       }
+      // each app keeps its own figure; the one on screen is the open app's, and a first visit is empty
+      if (to.id !== mode.id) p.session.swapScene(mode.id, to.id);
       const r = switchMode(p.session.figure, mode, to, { catalogue, ...(opts.force ? { force: true } : {}) });
+      if (!r.ok && to.id !== mode.id) p.session.swapScene(to.id, mode.id);
       if (!r.ok) {
         if (r.error?.kind === 'mode_switch_loses_objects' && opts.ask) askSwitch(to, r);
         else p.say(r.error?.message ?? 'The app did not change.');

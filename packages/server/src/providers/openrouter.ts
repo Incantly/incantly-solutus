@@ -53,6 +53,8 @@ export interface WireOptions {
   readonly temperature?: number | undefined;
   /** Send `reasoning_effort: "none"` when there are tools: GPT-6 Luna calls tools in Chat Completions only so. */
   readonly noReasoningWithTools?: boolean;
+  /** A thinking level for a call with no tools. With tools, only `none` stays on Chat Completions. */
+  readonly reasoningEffort?: string;
 }
 
 /** The JSON body of a chat completions request for `model`. `tools` is left out when the call has none. */
@@ -65,7 +67,7 @@ export function requestBody(model: string, request: ChatRequest, wire: WireOptio
     stream: true,
     ...(wire.temperature !== undefined ? { temperature: wire.temperature } : {}),
     ...(tools ? { tools: request.tools.map(wireTool) } : {}),
-    ...(tools && wire.noReasoningWithTools === true ? { reasoning_effort: 'none' } : {}),
+    ...(wire.reasoningEffort !== undefined ? { reasoning_effort: wire.reasoningEffort } : tools && wire.noReasoningWithTools === true ? { reasoning_effort: 'none' } : {}),
   });
 }
 

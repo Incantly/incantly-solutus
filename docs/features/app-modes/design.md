@@ -229,9 +229,9 @@ interface ModeChangeResult {
 }
 ```
 
-- `setMode(next)` first dry-runs: replays the figure's script against `next`'s policies. Lines forbidden in `next` would be dropped (they become the `dropped` list). If any, the UI asks; the API applies only with `{ force: true }` (not in the type above; options object).
-- Switching from `classic` to `graphing` removes the sheet view but keeps the cell objects that are still valid lines; they just aren't shown (their names stay reserved).
-- Undo works across a mode switch (one step).
+- `switchMode` dry-runs one figure: it replays that figure's script against `next`'s policies. Lines forbidden in `next` would be dropped (they become the `dropped` list). If any, the caller applies only with `force`.
+- The studio does not carry one figure from app to app. Each app keeps the figure that was made in it. Opening an app shows that figure, and an app that has not been opened yet is empty. Coming back shows the lines that were there. The board's pages stay with the Board, as they already did.
+- Undo stays inside the app whose figure it belongs to.
 
 ### 3.6 Directives and the file
 
