@@ -35,6 +35,15 @@ export interface ModeHostParts {
   readonly storage?: StorageLike | null;
   /** Why the app may not change now (an exam is running), or undefined. */
   readonly canSwitch?: () => string | undefined;
+  /** Tabs of the settings sheet the page draws itself, after the registry's (the AI tab: .kiro/specs/board-openai R2.1). */
+  readonly settingsTabs?: readonly SettingsTab[];
+}
+
+/** A settings tab the page draws: its id, its title, and its body, drawn each time it shows. */
+export interface SettingsTab {
+  readonly id: string;
+  readonly title: string;
+  render(): HTMLElement;
 }
 
 export interface AppModes {
@@ -326,7 +335,8 @@ export function mountAppModes(p: ModeHostParts, initial: AppModeId = 'classic'):
   };
   const renderSettings = (): void => {
     const groups = settings.panel();
-    if (!groups.some((g) => g.group === activeGroup)) activeGroup = groups[0]?.group ?? 'general';
+    const extra = p.settingsTabs ?? [];
+    if (!groups.some((g) => g.group === activeGroup) && !extra.some((t) => t.id === activeGroup)) activeGroup = groups[0]?.group ?? 'general';
     const tabs = h('div', { class: 'settings-tabs', role: 'tablist' });
     for (const g of groups) {
       const t = button(i18n.t(`group.${g.group}`), `tab${g.group === activeGroup ? ' on' : ''}`, i18n.t(`group.${g.group}`), () => {
@@ -337,13 +347,25 @@ export function mountAppModes(p: ModeHostParts, initial: AppModeId = 'classic'):
       t.setAttribute('aria-selected', String(g.group === activeGroup));
       tabs.append(t);
     }
+    for (const x of extra) {
+      const t = button(x.title, `tab${x.id === activeGroup ? ' on' : ''}`, x.title, () => {
+        activeGroup = x.id;
+        renderSettings();
+      });
+      t.setAttribute('role', 'tab');
+      t.setAttribute('aria-selected', String(x.id === activeGroup));
+      t.dataset['tab'] = x.id;
+      tabs.append(t);
+    }
     const body = h('div', { class: 'settings-body', role: 'tabpanel' });
-    for (const d of groups.find((g) => g.group === activeGroup)?.defs ?? []) body.append(control(d));
+    const own = extra.find((x) => x.id === activeGroup);
+    if (own !== undefined) body.append(own.render());
+    else for (const d of groups.find((g) => g.group === activeGroup)?.defs ?? []) body.append(control(d));
     sheet.replaceChildren(
       h('div', { class: 'lab-head' }, h('h2', {}, i18n.t('settings.title')), button('✕', 'icon-btn', i18n.t('exam.close'), () => api.closeSettings())),
       tabs,
       body,
-      h('div', { class: 'dialog-actions' }, button(i18n.t('settings.resetGroup'), 'secondary', i18n.t('settings.resetGroup'), () => settings.reset(activeGroup as never))),
+      ...(own !== undefined ? [] : [h('div', { class: 'dialog-actions' }, button(i18n.t('settings.resetGroup'), 'secondary', i18n.t('settings.resetGroup'), () => settings.reset(activeGroup as never)))]),
     );
   };
 

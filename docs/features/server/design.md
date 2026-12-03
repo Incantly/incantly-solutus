@@ -170,6 +170,18 @@ npm run studio      # the studio proxies /v1 to the server, so the browser makes
 
 The benches use the fake model, so they measure our code only.
 
+## 9.5 The board's agent on OpenAI (.kiro/specs/board-openai)
+
+`POST /v1/board/ask` takes an optional `model: { "provider": "openai", "id": "gpt-6-luna" }`. Without it the free
+models answer, as before. With it the server builds a client for that one model, for that one call: the key is the
+request's `x-openai-key` header (the person's own, typed in the studio's Settings → AI), else `OPENAI_API_KEY`, else
+`key_missing`. The id must be on `OPENAI_MODELS` (default `gpt-6-luna` only), else `model_not_allowed`. The call goes to
+`https://api.openai.com/v1/chat/completions`, streamed, with the same messages, tools and picture parts as OpenRouter's,
+no temperature, and `reasoning_effort: "none"` when tools are sent (GPT-6 Luna calls tools in Chat Completions only so).
+A 401 or 403 is `key_invalid`; a 429 is `model_busy`. The rate limit and the daily cap count these calls. The key is
+read once per call and sent only in `Authorization`; it is in no log line, error or answer. `GET /v1/health` gives
+`openai: { models, keySet }`. Every other route uses only the free models.
+
 ## 10. Open questions
 
 1. Where the server runs for the demo: the developer's machine, or the Coolify VPS. The design holds for both; the VPS needs `ALLOWED_ORIGINS`, `HOST=0.0.0.0` behind its proxy, and `TRUST_PROXY=1`.

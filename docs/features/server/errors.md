@@ -16,6 +16,9 @@ Errors use the SDK shape `{ ok: false, kind, message, hint?, detail? }`. A check
 | `model_timeout` | stream, or 504 on `/v1/speech` | No first byte from any model in 15 s (on figure and board turns, also the turn passing 60 s) | "The AI took too long." | Retry |
 | `turn_limit` | stream only | A teach turn passed its own limit: 8 model calls, 24 tool calls or 60 s (teacher `errors.md` T003) | "This answer stopped after {what}." (`{what}` is "8 model calls", "24 tool calls" or "60 s") | What was drawn stays; ask again for the rest |
 | `model_bad_output` | stream | The model wrote no line or action that passed, after the repair call | "The AI could not draw this." | Rephrase |
+| `key_missing` | 401 | `POST /v1/board/ask` asks for an OpenAI model and there is no key: none in `x-openai-key`, no `OPENAI_API_KEY` (.kiro/specs/board-openai R3.5) | "Add your OpenAI key in Settings → AI." | Add a key, or pick Free models |
+| `key_invalid` | stream | OpenAI answered 401 or 403 to the key | "OpenAI did not accept the key." | Check the key |
+| `model_not_allowed` | 400 | The OpenAI model id is not on `OPENAI_MODELS` | "That OpenAI model is not offered here. The models are: …" | Pick one offered |
 | `superseded` | stream | A newer request from the same client replaced this one after the stream began | "A newer request replaced this one." | The client keeps or drops what it applied, as for any error |
 | `lesson_unknown` | 404 | `/v1/lesson/turn` or `/end` with an id the server does not hold: the lesson ended (the learner, 15 minutes idle, its 200th turn, evicted) or never was | "This lesson has ended." | Start a new lesson |
 | `lesson_busy` | 409 | `/v1/lesson/turn` from another client address while a turn of the lesson runs (the same client's newer turn replaces the older with `superseded`) | "The teacher is still answering." | Wait, then send |

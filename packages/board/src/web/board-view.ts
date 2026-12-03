@@ -426,7 +426,15 @@ export function mountBoardView(options: BoardViewOptions): BoardResult<BoardView
   painter.mountCards(figures.element);
   const circleMenu = new CircleMenu({ doc, root, circle: kit.circle, strings, focusBoard: () => surface.focus({ preventScroll: true }) });
   if (kit.enabled && !readOnly) {
-    panel = new AgentPanel({ doc, root, service: kit.service, strings, onError: report, ...(options.agent?.label !== undefined ? { label: options.agent.label } : {}) });
+    panel = new AgentPanel({
+      doc,
+      root,
+      service: kit.service,
+      strings,
+      onError: report,
+      ...(options.agent?.label !== undefined ? { label: options.agent.label } : {}),
+      ...(options.agent?.picker !== undefined ? { picker: options.agent.picker } : {}),
+    });
   }
   // without an agent, what the service says (no agent, no transport) shows on the board's status line
   const stopSay = kit.service.on(() => {

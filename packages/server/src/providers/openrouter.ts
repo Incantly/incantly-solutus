@@ -47,15 +47,25 @@ function wireMessage(m: ChatMessage): WireMessage {
 
 const wireTool = (t: ToolSpec): unknown => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.schema } });
 
+/** How a provider's chat completions body differs: OpenAI's reasoning models take no temperature (board-openai design). */
+export interface WireOptions {
+  /** The sampling temperature; left out when undefined. Default 0.2 (OpenRouter's free models). */
+  readonly temperature?: number | undefined;
+  /** Send `reasoning_effort: "none"` when there are tools: GPT-6 Luna calls tools in Chat Completions only so. */
+  readonly noReasoningWithTools?: boolean;
+}
+
 /** The JSON body of a chat completions request for `model`. `tools` is left out when the call has none. */
-export function requestBody(model: string, request: ChatRequest): string {
+export function requestBody(model: string, request: ChatRequest, wire: WireOptions = { temperature: 0.2 }): string {
   const messages: WireMessage[] = [{ role: 'system', content: request.system }, ...request.messages.map(wireMessage)];
+  const tools = request.tools.length > 0;
   return JSON.stringify({
     model,
     messages,
     stream: true,
-    temperature: 0.2,
-    ...(request.tools.length > 0 ? { tools: request.tools.map(wireTool) } : {}),
+    ...(wire.temperature !== undefined ? { temperature: wire.temperature } : {}),
+    ...(tools ? { tools: request.tools.map(wireTool) } : {}),
+    ...(tools && wire.noReasoningWithTools === true ? { reasoning_effort: 'none' } : {}),
   });
 }
 

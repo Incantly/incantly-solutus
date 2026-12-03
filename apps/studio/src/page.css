@@ -739,3 +739,11 @@ body.site-page { background: #f4f6f8; }
   .land-cols { grid-template-columns: 1fr 1fr; }
   .land-closing h2 { font-size: 40px; }
 }
+
+/* the AI tab of the settings sheet (.kiro/specs/board-openai) */
+.ai-tab { display: flex; flex-direction: column; gap: 6px; }
+.ai-tab select, .ai-tab input { width: 100%; border: 1px solid var(--line-strong); border-radius: 6px; padding: 5px 8px; font-size: 13px; background: #fff; }
+.ai-key-actions { display: flex; gap: 6px; }
+.ai-help { margin: 2px 0 8px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.ai-key-saved { margin: 0; font: 12.5px var(--mono); color: var(--ink); }
+.ai-note { margin: 4px 0 0; color: var(--accent); font-size: 13px; min-height: 1.2em; }

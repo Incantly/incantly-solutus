@@ -12,9 +12,11 @@ import { CIRCLE_CHOICES } from '@incantly/board/core';
 import type { AgentItem, BoardAgentRequest, Box, CircleChoice } from '@incantly/board/core';
 import { boardTurn } from '@incantly/teacher';
 import type { ChatImage } from '@incantly/teacher';
-import { badRequest, fromStreamError, modelUnavailable, serverError, superseded as supersededError, tooLarge } from '../errors';
+import { badRequest, fromStreamError, keyMissing, modelNotAllowed, modelUnavailable, serverError, superseded as supersededError, tooLarge } from '../errors';
 import type { ServerError } from '../errors';
 import { BODY_LIMIT, checkPicture } from '../http/body';
+import { openAiClient } from '../providers/openai';
+import type { ModelClient } from '@incantly/teacher';
 import type { Context } from './context';
 import { TURN_MS, jobSignal, meteredClient } from './model';
 
@@ -127,14 +129,38 @@ export function readBoardRequest(body: Record<string, unknown>): { readonly requ
   return { request: { kind: 'circle', choice: choice as CircleChoice, ...(text !== undefined ? { text } : {}), items, more, circle, page }, ...withImage };
 }
 
+/** The most characters of a key in `x-openai-key`; OpenAI's keys are far shorter. */
+export const OPENAI_KEY_CHARS = 512;
+
+/**
+ * The client of this request (.kiro/specs/board-openai R4.1, R3.3, R3.4): the free models without `model`; with
+ * `model: { provider: "openai", id }` a one-model OpenAI client holding the person's key (`x-openai-key`), else the
+ * server's. The key stays in that client's closure for the call and is never logged.
+ */
+export function boardClient(ctx: Context): ModelClient | ServerError {
+  const model = ctx.body['model'];
+  if (model === undefined) return ctx.client ?? modelUnavailable();
+  if (!isObject(model) || model['provider'] !== 'openai' || typeof model['id'] !== 'string') {
+    return badRequest('"model" must be { "provider": "openai", "id": "…" }, or left out for the free models.');
+  }
+  const offered = ctx.settings.openaiModels.map((m) => m.id);
+  const id = model['id'];
+  if (!offered.includes(id)) return modelNotAllowed(offered);
+  const sent = ctx.header('x-openai-key')?.trim();
+  if (sent !== undefined && (sent.length > OPENAI_KEY_CHARS || !/^[\x21-\x7e]+$/.test(sent))) return badRequest('The OpenAI key is not a key.', 'Paste it again in Settings → AI.');
+  const key = sent !== undefined && sent !== '' ? sent : ctx.settings.secrets.openai();
+  if (key === undefined) return keyMissing();
+  return openAiClient(id, { apiKey: () => key, ...(ctx.openaiFetch !== undefined ? { fetch: ctx.openaiFetch } : {}) });
+}
+
 export async function boardAsk(ctx: Context): Promise<void> {
   const { job, body } = ctx;
   // a request with no picture is held to the smaller body limit (design 7); the route's limit is the one with a picture
   if (body['picture'] === undefined && JSON.stringify(body).length > BODY_LIMIT) return job.refuse(tooLarge('The request', BODY_LIMIT));
   const read = readBoardRequest(body);
   if (failed(read)) return job.refuse(read);
-  const client = ctx.client;
-  if (client === undefined) return job.refuse(modelUnavailable());
+  const client = boardClient(ctx);
+  if (failed(client)) return job.refuse(client);
   const budget = ctx.limiter.checkDailyBudget();
   if (!budget.ok) return job.refuse(budget);
   const superseded = new AbortController();

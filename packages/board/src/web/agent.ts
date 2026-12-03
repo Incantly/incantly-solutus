@@ -34,6 +34,22 @@ export interface AgentOption {
   readonly fetch?: typeof fetch;
   /** When false, the camera stays put while the agent draws. Default true: new work is kept on screen. */
   readonly follow?: boolean;
+  /** A model picker under the panel's title; the host owns the choice (.kiro/specs/board-openai R2.2). */
+  readonly picker?: AgentPicker;
+}
+
+/** A choice the host owns and the panel shows as a `<select>`: the panel reads it, and tells the host of a change. */
+export interface AgentPicker {
+  /** The select's accessible name, such as "Model". */
+  readonly label: string;
+  /** The choices, in order. */
+  options(): readonly { readonly value: string; readonly label: string }[];
+  /** The choice now. */
+  value(): string;
+  /** The person picked `value` in the panel. */
+  onChange(value: string): void;
+  /** Calls `fn` when the choice or the list changes elsewhere; gives the unsubscribe. */
+  subscribe(fn: () => void): () => void;
 }
 
 export interface AgentKit {

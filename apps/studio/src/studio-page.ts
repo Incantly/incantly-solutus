@@ -12,7 +12,10 @@ import type { SoundEngine } from '@incantly/audio';
 import { mountScientific } from './modes/scientific';
 import { mountKeyboard } from './modes/keyboard';
 import { customBoardOptions, studioBoardOptions } from './board-options';
-import { boardAgentOption, connectBoardAgent } from './board-agent';
+import { studioBoardAgent } from './board-agent';
+import type { StudioBoardAgent } from './board-agent';
+import { createAiChoice } from './ai-choice';
+import { aiSettingsTab } from './ai-tab';
 import { probeServer } from './server';
 import { mountVoice } from './voice-ui';
 import type { VoiceUi } from './voice-ui';
@@ -554,6 +557,10 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
   const boardHost = el('section', { class: 'board-host', 'aria-label': 'Board' });
   boardHost.hidden = true;
   const boardRef: { current?: BoardView } = {};
+  // made with the AI choice below, before any app can open the board
+  let boardAgent: () => StudioBoardAgent = () => {
+    throw new TypeError('the board agent is asked for before the AI choice is made');
+  };
   const boardPane = {
     open: (): void => {
       boardHost.hidden = false;
@@ -561,8 +568,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         const made = createBoard({
           container: boardHost,
           onError: (e) => say(e.message),
-          // the scripted stand-in, labelled "no AI"; where the server answers, `connectBoardAgent` swaps it for the server's
-          agent: boardAgentOption(),
+          // the scripted stand-in, labelled "no AI", until the server answers; then the model picked in Settings → AI
+          agent: boardAgent().option,
           ...studioBoardOptions(() => modeRef.current?.i18n),
           // `?board=custom`: the customised board of the demo
           ...(opts.boardDemo === true ? customBoardOptions : {}),
@@ -570,7 +577,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         if (made.ok && made.value.view !== undefined) {
           const view = made.value.view;
           boardRef.current = view;
-          void probeServer().then((health) => connectBoardAgent(view, health));
+          boardAgent().attach(view);
+          void probeServer().then((health) => boardAgent().connect(view, health));
         } else say(made.ok ? 'The board could not be shown.' : made.message);
       } else {
         boardRef.current.resize();
@@ -717,6 +725,11 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       return null;
     }
   })();
+  // the board agent's model and the person's OpenAI key, on this device only (.kiro/specs/board-openai)
+  const ai = createAiChoice(storage);
+  const aiTab = aiSettingsTab(ai);
+  const agentHolder: { current?: StudioBoardAgent } = {};
+  boardAgent = (): StudioBoardAgent => (agentHolder.current ??= studioBoardAgent(ai));
   const sciHolder: { current?: ScientificView } = {};
   const soundHolder: { current?: SoundUi } = {};
   const examHolder: { current?: ExamScreens } = {};
@@ -747,6 +760,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     relayout,
     setRounding: (r) => exprs.setPrefs({ format: { ...exprs.prefs().format, decimals: r.mode === 'decimals' ? r.digits : exprs.prefs().format.decimals, significant: r.mode === 'sig' ? r.digits : null } }),
     storage,
+    settingsTabs: [aiTab],
   }, opts.mode ?? 'classic');
   modeRef.current = modes;
   // the voice lesson (teacher design 8): the Talk button in the views that hold a figure or the board
@@ -875,6 +889,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     },
     dispose() {
       gallery.destroy();
+      aiTab.dispose();
+      agentHolder.current?.dispose();
       sound.dispose();
       voice.dispose();
       document.removeEventListener('pointerdown', firstGesture, true);

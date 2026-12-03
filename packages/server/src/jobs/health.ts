@@ -16,6 +16,8 @@ export function health(ctx: Context): void {
     // `/v1/speech` has a voice to use; otherwise the studio speaks with the browser's voice
     voice: ctx.speech !== undefined,
     models: { text: s.textModels, vision: s.visionModels, speech: s.speechModels },
+    // the board's agent may run on these OpenAI models with the person's key or the server's (board-openai R4.4)
+    openai: { models: s.openaiModels, keySet: s.openaiKeySet },
     limits: { ratePerMinute: s.ratePerMinute, dailyModelCalls: s.dailyModelCalls },
   });
 }
