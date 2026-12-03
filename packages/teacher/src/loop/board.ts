@@ -29,9 +29,14 @@ export interface BoardTurnOptions {
   readonly limits?: Partial<TurnLimits>;
 }
 
-/** The mode a request's figure cards use: the choice's for a circle, graphing for the talking agent. */
+/** A talk that asks for space needs the space commands, or the card it makes stays empty. */
+const wantsSpace = (text: string): boolean => /\b(3d|three[- ]dimensional|in space)\b/i.test(text);
+
+/** The mode a request's figure cards use: the choice's for a circle, space when a talk asks for 3D, otherwise graphing. */
 export function boardMode(request: BoardAgentRequest): string {
-  return request.kind === 'circle' && isChoiceId(request.choice) ? choiceMode(request.choice) : 'graphing';
+  if (request.kind === 'circle' && isChoiceId(request.choice)) return choiceMode(request.choice);
+  if (request.kind === 'talk' && wantsSpace(request.text)) return 'graphing3d';
+  return 'graphing';
 }
 
 /** True when the request lets the agent change what the user made (a talk's `allowEdit`, a circle's `slider` and `animate`). */

@@ -12,7 +12,11 @@ import type { SoundEngine } from '@incantly/audio';
 import { mountScientific } from './modes/scientific';
 import { mountKeyboard } from './modes/keyboard';
 import { customBoardOptions, studioBoardOptions } from './board-options';
-import { boardAgentOption, connectBoardAgent } from './board-agent';
+import { studioBoardAgent } from './board-agent';
+import type { StudioBoardAgent } from './board-agent';
+import { createAiChoice } from './ai-choice';
+import { aiSettingsTab } from './ai-tab';
+import { mountAgentDock } from './agent-dock';
 import { probeServer } from './server';
 import { mountVoice } from './voice-ui';
 import type { VoiceUi } from './voice-ui';
@@ -37,6 +41,7 @@ import type { ToolStrip } from './tools-ui';
 import type { ProbCalc } from './probcalc';
 import type { DataLab } from './datalab';
 import { EXAMPLES, examplesFor } from './examples';
+import { createGallery } from './gallery';
 import { drawsOnGraph, mountExpressions } from './expressions';
 import type { ExpressionList } from './expressions';
 import { mountGraph, mountSpace } from '@incantly/sdk/screen';
@@ -277,22 +282,28 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
 
   const undoBtn = btn('↶', 'icon-btn', 'Undo', () => api.undo());
   const redoBtn = btn('↷', 'icon-btn', 'Redo', () => api.redo());
-  const examples = el('select', { class: 'examples', 'aria-label': 'Open an example' });
-  /** The menu lists the examples made for the app in use (.kiro/specs/mode-examples R1). */
-  const fillExamples = (mode: AppModeId, title: (m: AppModeId) => string): void => {
-    examples.replaceChildren(el('option', { value: '' }, 'Examples…'));
-    const groups = examplesFor(mode);
-    for (const g of groups) {
-      const into = groups.length > 1 ? el('optgroup', { label: title(g.group) }) : examples;
-      for (const e of g.examples) into.append(el('option', { value: e.id }, e.title));
-      if (into !== examples) examples.append(into);
-    }
-    examples.hidden = groups.length === 0;
-  };
-  examples.addEventListener('change', () => {
-    if (examples.value) api.loadExample(examples.value);
-    examples.value = '';
+  /** The gallery of the examples made for the app in use, in a dialog (.kiro/specs/example-gallery R3.2). */
+  const exDialog = el('dialog', { class: 'ex-dialog', 'aria-label': 'Examples' });
+  const gallery = createGallery({
+    examples: [],
+    heading: 'Examples',
+    onPick: (e) => {
+      exDialog.close();
+      api.loadExample(e.id);
+    },
   });
+  exDialog.append(btn('✕', 'icon-btn ex-close', 'Close the examples', () => exDialog.close()), el('a', { class: 'ex-page-link', href: './examples.html' }, 'All examples page →'), gallery.element);
+  const examples = btn('Examples', 'tool-btn examples', 'Open an example', () => {
+    if (typeof exDialog.showModal === 'function') exDialog.showModal();
+    else exDialog.setAttribute('open', '');
+    gallery.focusSearch();
+  });
+  const fillExamples = (mode: AppModeId): void => {
+    const list = examplesFor(mode).flatMap((g) => g.examples);
+    gallery.setExamples(list);
+    examples.dataset['count'] = String(list.length);
+    examples.hidden = list.length === 0;
+  };
   /** One side panel at a time: opening one closes the others. */
   const closeOthers = (keep: 'lab' | 'calc' | 'cas' | 'sheet'): void => {
     if (keep !== 'lab' && lab.isOpen()) lab.close();
@@ -439,11 +450,13 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     lastNow = now;
     filmNow += dt * pace;
     const t0 = performance.now();
+    // read this before the frame is sent: a worker frame still out from last time means the clock is waiting (design 10.5)
+    const behind = session.figure.driversNeedFrames();
     // the kernel's player moves `t`, runs the traces and animated sliders, and starts an ended film again
     session.frame(filmNow / 1000);
     const cost = performance.now() - t0;
     pace = cost > 6 ? Math.max(0.25, pace * 0.9) : Math.min(1, pace * 1.05);
-    const nextMark = session.figure.driversNeedFrames() ? ' · catching up' : pace < 0.95 ? ' · slow' : '';
+    const nextMark = behind ? ' · catching up' : pace < 0.95 ? ' · slow' : '';
     if (nextMark !== mark) {
       mark = nextMark;
       clock.title = mark === ' · slow' ? 'This computer is busy. The film is the same, only slower.' : mark === ' · catching up' ? 'The physics is catching up with the time bar.' : '';
@@ -475,34 +488,43 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     if (!space3Ref.current?.element.hidden) space3Ref.current?.redraw();
     running = raf(tick);
   };
+  const showPlay = (on: boolean): void => {
+    play.textContent = on ? '❚❚' : '▶';
+    play.title = on ? 'Pause' : 'Play';
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  };
+  const startLoop = (): void => {
+    if (running) return;
+    lastNow = undefined;
+    running = raf(tick);
+    showPlay(true);
+  };
+  const stopLoop = (): void => {
+    if (!running) return;
+    caf(running);
+    running = 0;
+    showPlay(false);
+  };
   const toggleClock = (): void => {
-    if (running) {
-      caf(running);
-      running = 0;
-      session.pause();
-      play.textContent = '▶';
-      play.title = 'Play';
-    } else {
-      session.play();
-      lastNow = undefined;
-      running = raf(tick);
-      play.textContent = '❚❚';
-      play.title = 'Pause';
-    }
+    if (session.playing() || running) session.pause();
+    else session.play();
   };
   scrub.addEventListener('input', () => session.setTime(Number(scrub.value)));
   const syncClock = (): void => {
     const has = session.hasClock();
     clock.hidden = !has;
     if (!has) {
-      if (running) toggleClock();
+      stopLoop();
+      if (session.playing()) session.pause();
       return;
     }
     const { from, to } = session.range();
     scrub.min = String(from);
-    scrub.max = String(to);
+    scrub.max = String(Number.isFinite(to) ? to : from + 10);
     scrub.value = String(session.time());
     readout.textContent = `t = ${session.time().toFixed(2)} s`;
+    if (session.playing()) startLoop();
+    else stopLoop();
   };
 
   /* ------------------------------ layout ------------------------------ */
@@ -545,6 +567,10 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
   const boardHost = el('section', { class: 'board-host', 'aria-label': 'Board' });
   boardHost.hidden = true;
   const boardRef: { current?: BoardView } = {};
+  // made with the AI choice below, before any app can open the board
+  let boardAgent: () => StudioBoardAgent = () => {
+    throw new TypeError('the board agent is asked for before the AI choice is made');
+  };
   const boardPane = {
     open: (): void => {
       boardHost.hidden = false;
@@ -552,8 +578,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         const made = createBoard({
           container: boardHost,
           onError: (e) => say(e.message),
-          // the scripted stand-in, labelled "no AI"; where the server answers, `connectBoardAgent` swaps it for the server's
-          agent: boardAgentOption(),
+          // the scripted stand-in, labelled "no AI", until the server answers; then the model picked in Settings → AI
+          agent: boardAgent().option,
           ...studioBoardOptions(() => modeRef.current?.i18n),
           // `?board=custom`: the customised board of the demo
           ...(opts.boardDemo === true ? customBoardOptions : {}),
@@ -561,7 +587,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         if (made.ok && made.value.view !== undefined) {
           const view = made.value.view;
           boardRef.current = view;
-          void probeServer().then((health) => connectBoardAgent(view, health));
+          boardAgent().attach(view);
+          void probeServer().then((health) => boardAgent().connect(view, health));
         } else say(made.ok ? 'The board could not be shown.' : made.message);
       } else {
         boardRef.current.resize();
@@ -574,7 +601,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
   };
   const main = el('div', { class: 'workspace' }, panel, split, graph.element, space3.element, sheet.element, lab.element, calc.element, cas.element, boardHost);
   const appEl = el('div', { class: 'app' }, top, main);
-  root.replaceChildren(appEl, dialog, help, ...files.dialogs);
+  root.replaceChildren(appEl, dialog, help, exDialog, ...files.dialogs);
 
   // dragging the divider resizes the expression list
   split.addEventListener('pointerdown', (e) => {
@@ -708,6 +735,11 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       return null;
     }
   })();
+  // the board agent's model and the person's OpenAI key, on this device only (.kiro/specs/board-openai)
+  const ai = createAiChoice(storage);
+  const aiTab = aiSettingsTab(ai);
+  const agentHolder: { current?: StudioBoardAgent } = {};
+  boardAgent = (): StudioBoardAgent => (agentHolder.current ??= studioBoardAgent(ai));
   const sciHolder: { current?: ScientificView } = {};
   const soundHolder: { current?: SoundUi } = {};
   const examHolder: { current?: ExamScreens } = {};
@@ -738,13 +770,28 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     relayout,
     setRounding: (r) => exprs.setPrefs({ format: { ...exprs.prefs().format, decimals: r.mode === 'decimals' ? r.digits : exprs.prefs().format.decimals, significant: r.mode === 'sig' ? r.digits : null } }),
     storage,
+    settingsTabs: [aiTab],
   }, opts.mode ?? 'classic');
   modeRef.current = modes;
+  // one agent chat beside every app (.kiro/specs/agent-dock R1); on the Board it is the board's agent
+  const dock = mountAgentDock({
+    ai,
+    session,
+    mode: () => modes.mode.id,
+    board: () => (boardPane.isOpen() ? boardRef.current : undefined),
+    openBoard: () => {
+      if (!boardPane.isOpen()) modes.setMode('notes');
+      return boardPane.isOpen() ? boardRef.current : undefined;
+    },
+  });
+  main.append(dock.element);
+  topRight.prepend(dock.button);
   // the voice lesson (teacher design 8): the Talk button in the views that hold a figure or the board
   const voice = mountVoice({
     target: () => figureLesson(session, () => modes.mode.id),
     // on the board the Talk panel holds a lesson (lesson design 6); in a graph or geometry view it is the single-turn voice
     conversation: () => (boardPane.isOpen() && boardRef.current !== undefined ? boardConversation(boardRef.current) : undefined),
+    extras: () => ai.extras(),
   });
   const talkable = (m: { readonly views: { readonly available: readonly string[] } }): boolean => m.views.available.includes('graphics') || m.views.available.includes('board');
   voice.setAvailable(talkable(modes.mode));
@@ -800,15 +847,15 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     // the scientific keyboard is always shown (ui 2)
     if (sci) keyboard.open();
   };
-  const titleOf = (id: AppModeId): string => modes.i18n.t(`mode.${id}.title`);
-  fillExamples(modes.mode.id, titleOf);
+  fillExamples(modes.mode.id);
   modes.onChange((m) => {
     voice.setAvailable(talkable(m));
-    fillExamples(m.id, titleOf);
+    fillExamples(m.id);
     keyboard.setMode(m);
     exam.setMode(m);
     sciShown();
     placeClock();
+    dock.followScene();
   });
   /** The play bar sits under the list; with no list (geometry) it floats on the graph, so films can still play. */
   const foot = panel.querySelector('.panel-foot');
@@ -866,6 +913,10 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       say(r.ok ? r.message : r.error.message);
     },
     dispose() {
+      gallery.destroy();
+      dock.dispose();
+      aiTab.dispose();
+      agentHolder.current?.dispose();
       sound.dispose();
       voice.dispose();
       document.removeEventListener('pointerdown', firstGesture, true);

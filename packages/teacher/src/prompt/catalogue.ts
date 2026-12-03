@@ -72,7 +72,7 @@ const GROUP_WORDS: Readonly<Record<string, RegExp>> = {
   text: /\b(text|labels?|captions?|titles?|readouts?)\b/i,
   controls: /\b(sliders?|buttons?|checkbox\w*|controls?)\b/i,
   animation: /\b(animat\w*|motion|moves?|moving|traces?|trail|paths?|loci|locus|orbits?|spins?|speed|time)\b/i,
-  space: /\b(3d|three.dimensional|space|spheres?|cubes?|cones?|cylinders?|solids?|planes?|surfaces?)\b/i,
+  space: /\b(3d|three.dimensional|space|spheres?|cubes?|cones?|cylinders?|solids?|planes?|surfaces?|creatures?|lizards?|animals?|walk\w*|procedural)\b/i,
   sound: /\b(sounds?|notes?|tones?|music\w*|frequency|play)\b/i,
   sheet: /\b(sheets?|spreadsheets?|cells?)\b/i,
   physics: /\b(physics|pendulum|spring|ball|gravity|collisions?|bounc\w*|bod(y|ies)|cloth|fire|flames?|smoke|liquid|water|falls?|falling|force|friction|rope|pulley)\b/i,
@@ -91,7 +91,10 @@ const TYPE_GROUPS: Readonly<Record<string, string>> = {
 /** The groups a mode loads first, in order. The first always loads; the next while `ALWAYS_TOKENS` holds. */
 const GEOMETRY_FIRST: readonly string[] = ['geometry', 'conics', 'polygons', 'controls', 'animation', 'text', 'logic'];
 const FUNCTIONS_FIRST: readonly string[] = ['functions', 'controls', 'animation', 'geometry', 'text', 'logic'];
+/** The space view draws nothing from the flat groups, so its own commands load first. */
+const SPACE_FIRST: readonly string[] = ['space', 'animation', 'geometry', 'functions', 'controls', 'text'];
 const GEOMETRY_MODES: ReadonlySet<string> = new Set(['geometry', 'figure', 'classic']);
+const SPACE_MODES: ReadonlySet<string> = new Set(['graphing3d']);
 
 export interface CatalogueGroup {
   readonly name: string;
@@ -214,7 +217,7 @@ class CatalogueImpl implements Catalogue {
 
 /** The first groups of a mode: the first always, the next while the always budget holds. */
 function pickAlways(mode: string, groups: readonly CatalogueGroup[]): readonly string[] {
-  const first = GEOMETRY_MODES.has(mode) ? GEOMETRY_FIRST : FUNCTIONS_FIRST;
+  const first = SPACE_MODES.has(mode) ? SPACE_FIRST : GEOMETRY_MODES.has(mode) ? GEOMETRY_FIRST : FUNCTIONS_FIRST;
   const have = new Map(groups.map((g) => [g.name, g]));
   const picked: string[] = [];
   let used = 0;

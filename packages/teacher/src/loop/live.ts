@@ -33,6 +33,8 @@ export interface LiveTurnOptions {
   readonly board?: BoardRequestData;
   /** What the learner said or typed. */
   readonly text: string;
+  /** Our words for this turn, outside the learner's text. */
+  readonly instruction?: string;
   /** The last turns, oldest first. */
   readonly history?: readonly HistoryItem[];
   readonly signal?: AbortSignal;
@@ -66,7 +68,7 @@ async function* run(o: LiveTurnOptions): AsyncGenerator<TurnEvent> {
     yield { error: streamErrorOf(tools) };
     return;
   }
-  const request: TurnRequest = { text: o.text, ...(o.history !== undefined && o.history.length > 0 ? { history: o.history } : {}) };
+  const request: TurnRequest = { text: o.text, ...(o.instruction !== undefined && o.instruction !== '' ? { instruction: o.instruction } : {}), ...(o.history !== undefined && o.history.length > 0 ? { history: o.history } : {}) };
   const splitter = new SentenceSplitter();
   for await (const ev of runTurn({
     job: 'live',

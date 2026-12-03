@@ -37,7 +37,8 @@ export interface LoadOutcome {
 }
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
-const READS_CLOCK = /(?<![\w.'])(?:t|bt|beat)(?![\w(])/;
+// `t` not inside a name: a number may stand right before it, as the printer writes `5 t` as `5t`
+const READS_CLOCK = /(?<![\p{L}_][\p{L}\p{N}_]*|[.'])(?:t|bt|beat)(?![\p{L}\p{N}_(])/u;
 
 /** The value a text means for a free object of this type, or `undefined` when it is not a plain value of that type. */
 export function parseFree(type: string, text: string): unknown {
@@ -53,11 +54,27 @@ export function parseFree(type: string, text: string): unknown {
 
 export class KernelSession {
   figure: Figure;
+  /** Figures parked when the studio shows another app. The live figure is not in here. */
+  private readonly scenes = new Map<string, Figure>();
   private readonly commands: CommandRegistry;
   private off: (() => void) | undefined;
   private readonly listeners = new Set<() => void>();
   /** The app mode's gate (app-modes design 3.1): kept across a new or loaded figure. */
   private gate: LineGate | undefined;
+
+  /**
+   * Puts the live figure aside under `from` and shows the one kept for `to`.
+   * An app that has not been opened yet gets a fresh figure, so the other app's lines are not in it.
+   */
+  swapScene(from: string, to: string): void {
+    if (from === to) return;
+    this.scenes.set(from, this.figure);
+    const kept = this.scenes.get(to);
+    this.scenes.delete(to);
+    this.figure = kept ?? new Figure({ commands: this.commands });
+    this.watch();
+    this.emit();
+  }
 
   /** Installs the mode's line gate on this figure and every figure loaded after it. */
   setGate(gate: LineGate | undefined): void {
@@ -561,10 +578,12 @@ export class KernelSession {
 
   play(): void {
     this.player().play();
+    this.emit();
   }
 
   pause(): void {
     this.player().pause();
+    this.emit();
   }
 
   /** One frame of the host's loop, with the reading in seconds. When an open film ends it starts again. */

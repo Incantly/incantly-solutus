@@ -27,7 +27,7 @@ describe('every action kind (agent.md 2)', () => {
     expect(s.kind).toBe('text');
     const props = s.props as { text: string; font: string; size: number; color: string };
     expect(props.text).toBe('Area is $a^2$');
-    expect(props.font).not.toBe('hand');
+    expect(props.font).toBe('hand');
     expect(props.size).toBe(32);
     expect(props.color).toBe('#d93025');
     expect(Math.abs(readBox(rig, s.id)[0] - 30)).toBeLessThan(6);

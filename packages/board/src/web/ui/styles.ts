@@ -57,6 +57,8 @@ export const CSS = `
 .ib-menu-icon{display:inline-flex;width:20px;height:20px}
 .ib-figures{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}
 .ib-card{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #cbd5e1}
+.ib-card[data-space] .ib-card-host{pointer-events:auto;cursor:grab}
+.ib-card[data-space] .ib-card-host:active{cursor:grabbing}
 .ib-card-pic,.ib-card-host{position:absolute;inset:0;width:100%;height:100%}
 .ib-card-pic{object-fit:fill;user-select:none}
 .ib-card-host[hidden],.ib-card-pic[hidden],.ib-card-badge[hidden]{display:none}
@@ -73,6 +75,7 @@ export const CSS = `
 .ib-agent[hidden]{display:none}
 .ib-agent-head{display:flex;align-items:center;justify-content:space-between}
 .ib-agent-close{font-size:18px;line-height:1;padding:2px 8px!important}
+.ib-agent-pick{display:flex;align-items:center;gap:6px;font-size:12px;color:#475569}.ib-agent-model{flex:1;font:inherit;font-size:12px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
 .ib-agent-demo{font-size:12px;font-weight:600;color:#7c2d12;background:#ffedd5;border:1px solid #fdba74;border-radius:6px;padding:3px 8px}
 .ib-agent-log{flex:1;min-height:60px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;font-size:13px}
 .ib-agent-line{padding:4px 8px;border-radius:8px;background:var(--ib-hover,#eef0f4);overflow-wrap:anywhere}

@@ -20,7 +20,13 @@ export interface TeachTurn {
   readonly text: string;
 }
 
-export type TeachRequest = TeachContext & { readonly text: string; readonly history: readonly TeachTurn[] };
+export type TeachRequest = TeachContext & { readonly text: string; readonly history: readonly TeachTurn[]; readonly instruction?: string };
+
+/** Headers and body fields added to one teach request: the OpenAI model and the person's key, when that model is picked. */
+export interface TeachSend {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
 
 export type FilmControl = { readonly op: 'pause' | 'resume' | 'seek'; readonly t?: number };
 
@@ -70,13 +76,13 @@ async function failedAnswer(res: Response): Promise<{ readonly kind: string; rea
 }
 
 /** The events of one lesson turn. The last one is `done` or `error`, unless the request was aborted (then the stream just ends). */
-export async function* streamTeach(request: TeachRequest, signal: AbortSignal, fetchImpl: typeof fetch = (input, init) => fetch(input, init)): AsyncGenerator<TeachEvent> {
+export async function* streamTeach(request: TeachRequest, signal: AbortSignal, fetchImpl: typeof fetch = (input, init) => fetch(input, init), send?: TeachSend): AsyncGenerator<TeachEvent> {
   let res: Response;
   try {
     res = await fetchImpl('/v1/teach', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
-      body: JSON.stringify(request),
+      headers: { ...send?.headers, 'content-type': 'application/json', accept: 'application/x-ndjson' },
+      body: JSON.stringify({ ...send?.fields, ...request }),
       signal,
     });
   } catch {

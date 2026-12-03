@@ -82,23 +82,16 @@ describe('app modes in the studio', () => {
     expect(root.querySelector('.expr-new .err-msg')?.textContent).toBe('@mode is chosen by the host page, not by a line.');
   });
 
-  it('switching asks before removing objects; force removes them in one undo step (R10.3)', () => {
+  it('each app keeps its own figure, and a first visit is empty', () => {
     mount('graphing');
     m.session.applyLines(['f(x) = x^2', 'P = (1, 2)', 'n = 1 + 2'], 'test');
-    const dry = m.modes.setMode('scientific', { ask: true });
-    expect(dry.ok).toBe(false);
-    expect(m.modes.mode.id).toBe('graphing');
-    const dialog = m.modes.switchDialog;
-    expect(dialog.hasAttribute('open')).toBe(true);
-    expect(dialog.querySelector('h2')?.textContent).toBe('Switch to Scientific?');
-    expect(dialog.textContent).toMatch(/1 object can't be used there/);
-    const go = [...dialog.querySelectorAll('button')].find((b) => b.textContent === 'Switch and remove') as HTMLButtonElement;
-    go.click();
+    expect(m.modes.setMode('scientific').ok).toBe(true);
     expect(m.modes.mode.id).toBe('scientific');
     expect(m.session.figure.get('f')).toBeUndefined();
-    expect(m.session.figure.get('n')).toBeDefined();
-    m.undo();
+    expect(m.session.figure.get('n')).toBeUndefined();
+    expect(m.modes.setMode('graphing').ok).toBe(true);
     expect(m.session.figure.get('f')).toBeDefined();
+    expect(m.session.figure.get('n')).toBeDefined();
   });
 
   it('a switch that loses nothing applies at once and says so', () => {

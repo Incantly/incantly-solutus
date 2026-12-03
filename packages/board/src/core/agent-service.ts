@@ -151,6 +151,8 @@ export const ENTRIES_MAX = 200;
 
 const CREATING = new Set(['write', 'shape', 'arrow', 'stroke', 'figure', 'mark']);
 const clip = (t: string, n = 40): string => (t.length > n ? `${t.slice(0, n - 1)}…` : t);
+/** "an" before a vowel sound, so a shape is "an ellipse" and "a rect". */
+const article = (word: string): 'a' | 'an' => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
 /** What an action did, in a few words, from the action and its result (rule 4: say only what the results report). */
 export function describeResult(raw: unknown, result: ActionResult): { readonly text: string; readonly good: boolean } {
@@ -161,8 +163,10 @@ export function describeResult(raw: unknown, result: ActionResult): { readonly t
   switch (op) {
     case 'write':
       return { text: `Wrote “${clip(String(a['text'] ?? ''))}”`, good: true };
-    case 'shape':
-      return { text: `Drew a ${String(a['kind'] ?? 'shape')}`, good: true };
+    case 'shape': {
+      const kind = String(a['kind'] ?? 'shape');
+      return { text: `Drew ${article(kind)} ${kind}`, good: true };
+    }
     case 'arrow':
       return { text: 'Drew an arrow', good: true };
     case 'stroke':

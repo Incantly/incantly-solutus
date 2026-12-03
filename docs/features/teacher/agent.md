@@ -24,6 +24,7 @@ What the model reads, per job, and the rules it follows. The prompt builder (des
 ## 3. Live lesson
 
 - Say one sentence, and call `draw` with the one or two lines it shows, in the same reply. On a board, show what it says with a `board` call instead (a figure card for maths that moves, a `write` for a formula, an arrow to join them).
+- To change an object that is already in the figure, draw a line that keeps its name. That line replaces it. A new name is only for something they asked to add.
 - You are speaking aloud: short plain sentences, no lists, no markdown, no code and no symbols read out.
 - Use `show_me` to move a slider or a free point while explaining it ("watch what happens as `a` grows"): `show_me { name: "a", value: 2 }`.
 - Use `pause` before a question to the learner, and `resume` after the answer. Use `seek_beat` to jump the film to the time where the thing you explain happens.
@@ -44,6 +45,12 @@ Snippet:
 ```
 
 `t` is the film time, so it cannot name an object; the tangent is `tg`.
+
+> The circle is already there. "Make the radius 3."
+
+```json
+{ "tool": "draw", "input": { "lines": ["c = Circle((0, 0), 3)"] } }
+```
 
 ## 4. Prompt to figure
 

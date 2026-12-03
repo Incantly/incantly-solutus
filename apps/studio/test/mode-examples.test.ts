@@ -36,20 +36,24 @@ describe('examples per app mode', () => {
     expect(examplesFor('figure')).toEqual([]);
   });
 
-  it('the menu shows only the mode\'s examples, and changes with the mode (R1.2)', () => {
+  /** Every card in the studio's Examples dialog, each section opened (the gallery replaced the menu: example-gallery R3.2). */
+  const cards = (): string[] => {
+    for (const more of [...root!.querySelectorAll<HTMLButtonElement>('.ex-dialog .ex-more')]) more.click();
+    return [...root!.querySelectorAll<HTMLElement>('.ex-dialog .ex-card')].map((c) => c.dataset['example'] ?? '');
+  };
+
+  it('the gallery shows only the mode\'s examples, and changes with the mode (R1.2)', () => {
     const s = mount('geometry');
-    const opts = (): string[] => [...root!.querySelectorAll<HTMLOptionElement>('select.examples option')].map((o) => o.value).filter(Boolean);
-    expect(opts()).toContain('geo-euler');
-    expect(opts()).not.toContain('functions');
+    expect(cards()).toContain('geo-euler');
+    expect(cards()).not.toContain('functions');
     s.modes.setMode('scientific');
-    expect(opts()).toEqual(['sci-fractions', 'sci-powers', 'sci-everyday']);
-    expect((root!.querySelector('select.examples') as HTMLElement).hidden).toBe(false);
+    expect(cards()).toEqual(['sci-fractions', 'sci-powers', 'sci-everyday']);
+    expect((root!.querySelector('button.examples') as HTMLElement).hidden).toBe(false);
   });
 
-  it('classic lists its own first, then the others in groups (R1.3)', () => {
+  it('classic shows every example (R1.3)', () => {
     mount('classic');
-    const groups = [...root!.querySelectorAll('select.examples optgroup')].map((g) => g.getAttribute('label'));
-    expect(groups).toEqual(['Classic', 'Geometry', 'Graphing', '3D', 'Probability', 'CAS', 'Scientific']);
+    expect(new Set(cards())).toEqual(new Set(EXAMPLES.map((e) => e.id)));
   });
 
   it('geometry allows particles and state() motion (R4, R5)', () => {

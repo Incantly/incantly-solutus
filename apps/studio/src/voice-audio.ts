@@ -208,38 +208,94 @@ export const canListen = (): boolean => g().SpeechRecognition !== undefined || g
 /** The errors of speech recognition that are only "nobody spoke" or "stopped on purpose". */
 const QUIET = new Set(['no-speech', 'aborted']);
 
-/** A recogniser over the browser's speech recognition, or undefined where there is none. One utterance, with interim text. */
-export function browserRecogniser(): Recogniser | undefined {
+/**
+ * A recogniser over the browser's speech recognition, or undefined where there is none. Interim text is reported.
+ * With `keep`, it stays on until `stop`: a quiet end starts another utterance, and `onText` is everything heard since
+ * `start`. Without it, one utterance ends the recogniser.
+ */
+export function browserRecogniser(keep = false): Recogniser | undefined {
   const Ctor = g().SpeechRecognition ?? g().webkitSpeechRecognition;
   if (Ctor === undefined) return undefined;
   const rec = new Ctor();
   rec.lang = typeof navigator !== 'undefined' && navigator.language !== '' ? navigator.language : 'en-US';
-  rec.continuous = false;
+  rec.continuous = keep;
   rec.interimResults = true;
+  let live = false;
+  let carried = '';
+  let session = '';
+  let wait = 0;
+  const silence = (): void => {
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+  };
   return {
     start(h: RecogniserHandlers): void {
-      rec.onresult = (e) => {
-        let text = '';
-        let final = false;
-        for (let i = 0; i < e.results.length; i++) {
-          const r = e.results[i] as RawResult;
-          text += r[0].transcript;
-          if (r.isFinal) final = true;
-        }
-        h.onText(text.trim(), final);
+      live = true;
+      carried = '';
+      session = '';
+      const heard = (): string => {
+        if (carried === '') return session;
+        if (session === '') return carried;
+        return `${carried} ${session}`;
       };
-      rec.onerror = (e) => h.onEnd(QUIET.has(e.error) ? undefined : e.error);
-      rec.onend = () => h.onEnd(undefined);
-      try {
-        rec.start();
-      } catch {
-        h.onEnd('start');
-      }
+      const arm = (): void => {
+        rec.onresult = (e) => {
+          let text = '';
+          let final = false;
+          for (let i = 0; i < e.results.length; i++) {
+            const r = e.results[i] as RawResult;
+            text += r[0].transcript;
+            if (r.isFinal) final = true;
+          }
+          if (keep) {
+            session = text.trim();
+            h.onText(heard().trim(), false);
+            return;
+          }
+          h.onText(text.trim(), final);
+        };
+        rec.onerror = (e) => {
+          if (keep && live && QUIET.has(e.error)) return;
+          if (keep) live = false;
+          h.onEnd(QUIET.has(e.error) ? undefined : e.error);
+        };
+        rec.onend = () => {
+          if (keep && live) {
+            if (session !== '') {
+              carried = carried === '' ? session : `${carried} ${session}`;
+              session = '';
+            }
+            wait = window.setTimeout(() => {
+              wait = 0;
+              if (!live) return;
+              try {
+                rec.start();
+              } catch {
+                live = false;
+                h.onEnd('start');
+              }
+            }, 200);
+            return;
+          }
+          h.onEnd(undefined);
+        };
+        try {
+          rec.start();
+        } catch {
+          live = false;
+          h.onEnd('start');
+        }
+      };
+      arm();
     },
     stop(): void {
-      rec.onresult = null;
-      rec.onerror = null;
-      rec.onend = null;
+      live = false;
+      if (wait !== 0) {
+        window.clearTimeout(wait);
+        wait = 0;
+      }
+      silence();
       try {
         rec.abort();
       } catch {

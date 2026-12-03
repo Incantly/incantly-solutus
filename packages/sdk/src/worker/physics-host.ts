@@ -37,6 +37,8 @@ export class PhysicsWorkerHost {
   private channel: PhysicsChannel | undefined;
   readonly life = new StateMachine(WORKER_MACHINE, 'off');
   private version = -1;
+  /** The script the worker holds now: a change of its camera line alone is sent as that line. */
+  private script = '';
   private seq = 0;
   private sent = new Map<string, unknown>();
   /** The driver that handed its world to the worker (the plane's or the space's). */
@@ -84,16 +86,26 @@ export class PhysicsWorkerHost {
       this.driver = d;
       d.setRemote(true);
       this.version = -1;
+      this.script = '';
     }
     const ch = this.channel as PhysicsChannel;
     const v = f.driverAccess().version();
     if (v !== this.version) {
-      // the lines changed: the worker gets the whole script, its `@input` log included
       this.version = v;
-      d.clearOutbox();
-      this.sent = new Map();
-      for (const o of f.objects()) if (o.free && o.cell.defined) this.sent.set(o.name, o.cell.value);
-      ch.post({ k: 'load', seq: ++this.seq, script: f.toScript() });
+      const script = f.toScript();
+      const camera = cameraOnly(this.script, script);
+      this.script = script;
+      if (camera) {
+        // only the camera moved (a turn, a zoom, a preset): the worker's world goes on, so the film neither freezes nor
+        // plays again from its start; the worker's driver still rebuilds if the camera's clip box shapes the terrain
+        ch.post({ k: 'camera', seq: ++this.seq, line: camera });
+      } else {
+        // the lines changed: the worker gets the whole script, its `@input` log included
+        d.clearOutbox();
+        this.sent = new Map();
+        for (const o of f.objects()) if (o.free && o.cell.defined) this.sent.set(o.name, o.cell.value);
+        ch.post({ k: 'load', seq: ++this.seq, script });
+      }
     }
     // one frame in flight at a time: a slow worker makes the film slower, never longer queues (design 10.5)
     if (this.life.is('waiting')) {
@@ -118,6 +130,8 @@ export class PhysicsWorkerHost {
     }
     this.life.send('post');
     this.wantT = undefined;
+    // the clock waits until these cells come back, so a slow frame slows the film instead of skipping ahead (design 10.5)
+    d.workerFrame(true);
     ch.post({ k: 'frame', seq: ++this.seq, t, sets, lines: d.takeOutbox() });
   }
 
@@ -142,13 +156,19 @@ export class PhysicsWorkerHost {
       return;
     }
     const t0 = this.now();
-    (this.driver ?? worldDriverOf(this.figure)).accept(m.cells, m.info, m.log);
+    const d = this.driver ?? worldDriverOf(this.figure);
+    d.accept(m.cells, m.info, m.log);
     this.figure.flush(true);
     this.copyMs = this.now() - t0;
     this.lastT = m.t;
     this.warnings.push(...m.warnings);
-    if (m.seq === this.seq) this.life.send('answer');
-    if (!this.life.is('waiting') && this.wantT !== undefined) this.postFrame(this.wantT);
+    // the frame that was in flight has landed; a time that arrived while it ran is sent only when it is later
+    const next = this.wantT;
+    if (m.seq !== this.seq) return;
+    this.wantT = undefined;
+    d.workerFrame(false);
+    this.life.send('answer');
+    if (!this.life.is('waiting') && next !== undefined && next > m.t + 1e-9) this.postFrame(next);
   }
 
   private crashed(): void {
@@ -156,6 +176,27 @@ export class PhysicsWorkerHost {
     this.life.send('fail');
     this.warnings.push(physics.makeNotice('worker_crashed', {}, []));
   }
+}
+
+/** The figure's camera line in a script (`space = Space(…)`): the one object a camera gesture or key writes. */
+const CAMERA_LINE = /^space = Space\(/;
+
+/**
+ * When `next` differs from `last` only in its camera line, that new line; else `undefined` (a first script, any other
+ * line added, removed or changed, or the camera line added or removed).
+ */
+export function cameraOnly(last: string, next: string): string | undefined {
+  if (last === '' || last === next) return undefined;
+  const a = last.split('\n');
+  const b = next.split('\n');
+  if (a.length !== b.length) return undefined;
+  let line: string | undefined;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    if (line !== undefined || !CAMERA_LINE.test(a[i] as string) || !CAMERA_LINE.test(b[i] as string)) return undefined;
+    line = b[i];
+  }
+  return line;
 }
 
 /** A channel to the real worker, or `undefined` where the page has none. */

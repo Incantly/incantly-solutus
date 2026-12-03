@@ -195,6 +195,13 @@ export class FigureCard {
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'keyup', 'contextmenu', 'dblclick'] as const) {
       this.slot.addEventListener(type, (e) => e.stopPropagation());
     }
+    // a 3D scene is grabbable the moment it is on show, live or a picture: the press selects the card and, when it is only
+    // a picture, brings its app up; the gesture itself reaches the Space view under this listener
+    this.slot.addEventListener('pointerdown', () => {
+      if (this.mode !== 'graphing3d' || this.life.is('moving', 'saving', 'gone', 'dead')) return;
+      this.#home.core.selection.set([this.id]);
+      if (!this.hasInput) this.giveInput();
+    });
     this.slot.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -634,6 +641,9 @@ export class FigureCard {
       this.picEl.hidden = false;
     }
     this.slot.dataset['state'] = this.life.state;
+    // a live 3D card takes the pointer itself: drag turns the scene, Shift-drag moves it, the wheel zooms
+    if (this.mode === 'graphing3d' && !this.hostEl.hidden && this.hostEl.style.visibility !== 'hidden') this.slot.dataset['space'] = '';
+    else delete this.slot.dataset['space'];
     this.slot.setAttribute('aria-label', this.#home.strings.t('card.label', undefined, { mode: MODE_LABELS[this.mode] ?? this.mode }));
   }
 

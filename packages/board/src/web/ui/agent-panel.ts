@@ -6,6 +6,7 @@
 import { StateMachine } from '@incantly/kernel';
 import type { MachineTable } from '@incantly/kernel';
 import type { AgentService } from '../../core/agent-service';
+import type { AgentPicker } from '../agent';
 import type { Camera } from '../../core/camera';
 import { refusedMove } from '../../core/errors';
 import type { ErrorSink } from '../../core/errors';
@@ -37,6 +38,8 @@ export interface AgentPanelOptions {
   readonly strings: Strings;
   /** A line under the title, for a stand-in agent (the studio's scripted demo says so here). */
   readonly label?: string;
+  /** The model picker the host gives (board-openai R2.2). */
+  readonly picker?: AgentPicker;
   readonly onError: ErrorSink;
 }
 
@@ -53,6 +56,7 @@ export class AgentPanel {
   readonly #stop: HTMLButtonElement;
   readonly #note: HTMLElement;
   readonly #off: () => void;
+  readonly #offPicker: () => void;
   /** The newest entry shown; entries come with growing ids. */
   #shown = 0;
   /** How many requests the panel has seen start. */
@@ -74,12 +78,23 @@ export class AgentPanel {
     const close = h(doc, 'button', { type: 'button', class: 'ib-agent-close', 'aria-label': strings.t('agent.close'), title: strings.t('agent.close') }, '×');
     const form = h(doc, 'form', { class: 'ib-agent-form' }, this.#input, this.#send, this.#stop);
     const allow = h(doc, 'label', { class: 'ib-agent-allow' }, this.#allow, ` ${strings.t('agent.allow')}`);
+    const pick = options.picker;
+    const picker = pick === undefined ? undefined : h(doc, 'select', { class: 'ib-agent-model', 'aria-label': pick.label });
+    const fillPicker = (): void => {
+      if (pick === undefined || picker === undefined) return;
+      picker.replaceChildren(...pick.options().map((o) => h(doc, 'option', { value: o.value }, o.label)));
+      picker.value = pick.value();
+    };
+    fillPicker();
+    picker?.addEventListener('change', () => pick?.onChange(picker.value));
+    this.#offPicker = pick?.subscribe(fillPicker) ?? (() => undefined);
     this.element = h(
       doc,
       'aside',
       { class: 'ib-bar ib-agent', 'aria-label': strings.t('agent.label'), hidden: '' },
       h(doc, 'div', { class: 'ib-agent-head' }, h(doc, 'strong', {}, strings.t('agent.label')), close),
       ...(options.label !== undefined ? [h(doc, 'div', { class: 'ib-agent-demo', 'data-demo': '' }, options.label)] : []),
+      ...(pick !== undefined && picker !== undefined ? [h(doc, 'label', { class: 'ib-agent-pick' }, `${pick.label} `, picker)] : []),
       this.#log,
       this.#note,
       form,
@@ -144,6 +159,7 @@ export class AgentPanel {
 
   dispose(): void {
     this.#off();
+    this.#offPicker();
     this.element.remove();
     this.toggle.remove();
     this.hand.remove();

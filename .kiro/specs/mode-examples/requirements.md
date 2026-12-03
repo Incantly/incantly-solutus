@@ -31,3 +31,11 @@ Area: `apps/studio` (examples and the Examples menu), on top of `.kiro/specs/app
 
 1. Geometry mode SHALL allow `state()` lines and their rates. Scientific and probability still refuse them.
 2. Geometry SHALL have at least two examples driven by `state()`.
+
+### R6. Rigid bodies and a walking person (product owner, 2026-11-29)
+
+1. Geometry and classic SHALL have a person walking (legs, knees and arms moved by formulas of `t`) whose feet are solid movers that kick ball bodies out of the way.
+2. Geometry and classic SHALL have a rag doll: boxes and a ball joined by hinges with limits, pushed down a flight of stairs.
+3. The 3D app SHALL have a person walking in space, drawn with segments and a ball for the head.
+4. The 3D app SHALL have a rag doll in space, joined by hinges about an axis, pushed down stairs made of solid boxes.
+5. Tests SHALL check that each example loads with every line, that the 2D walker moves the balls, and that both rag dolls end lower than they start.

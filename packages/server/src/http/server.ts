@@ -52,6 +52,8 @@ export interface ServerOptions {
   readonly log?: LogFn;
   /** The clock in milliseconds (limits, log stamps). Default: `Date.now`. */
   readonly now?: () => number;
+  /** The network for OpenAI calls of the board's agent. Default: the global `fetch`. */
+  readonly openaiFetch?: typeof fetch;
 }
 
 export interface Listening {
@@ -134,7 +136,20 @@ export function createServer(options: ServerOptions): Server {
       }
       body = parsed.value;
     }
-    const ctx: Context = { job, settings, client: options.client, speech: options.speech, limiter, lessons, log, clientId: clientOf(req, settings.trustProxy), body, now };
+    const ctx: Context = {
+      job,
+      settings,
+      client: options.client,
+      speech: options.speech,
+      limiter,
+      lessons,
+      log,
+      clientId: clientOf(req, settings.trustProxy),
+      header: (name) => headerOf(req, name),
+      ...(options.openaiFetch !== undefined ? { openaiFetch: options.openaiFetch } : {}),
+      body,
+      now,
+    };
     log('request', { id, method, path });
     await route.handle(ctx);
   };

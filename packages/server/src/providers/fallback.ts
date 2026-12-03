@@ -43,7 +43,7 @@ export interface FallbackOptions {
 }
 
 /** Why a model passed the call on. */
-export type Pass = { readonly why: 'busy'; readonly retryAfterMs: number } | { readonly why: 'timeout' } | { readonly why: 'failed' };
+export type Pass = { readonly why: 'busy'; readonly retryAfterMs: number } | { readonly why: 'timeout' } | { readonly why: 'failed'; readonly error?: StreamError };
 
 const TIMED_OUT: unique symbol = Symbol('timed out');
 const STOPPED: unique symbol = Symbol('stopped');
@@ -55,6 +55,9 @@ const retryAfterOf = (e: StreamError, fallback: number): number => {
 
 /** The error that ends a call no model answered. */
 export function exhausted(passes: readonly Pass[], skipMs: number): StreamError {
+  // a refused key is the person's to fix, so it is said as it is, not as "not available" (board-openai R3.5)
+  const refused = passes.find((p) => p.why === 'failed' && p.error?.kind === 'key_invalid');
+  if (refused !== undefined && refused.why === 'failed' && refused.error !== undefined) return refused.error;
   if (passes.length > 0 && passes.every((p) => p.why === 'busy')) {
     const waits = passes.map((p) => (p.why === 'busy' ? p.retryAfterMs : skipMs));
     return toStreamError(modelBusy(Math.min(...waits)));
@@ -139,7 +142,7 @@ export class FallbackClient implements ModelClient {
             this.skipUntil.set(model, this.now() + this.skipMs);
             passes.push({ why: 'busy', retryAfterMs: wait });
           } else {
-            passes.push({ why: event.error.kind === 'model_timeout' ? 'timeout' : 'failed' });
+            passes.push(event.error.kind === 'model_timeout' ? { why: 'timeout' } : { why: 'failed', error: event.error });
           }
           machine.send('passOn');
           continue;

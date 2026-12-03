@@ -220,7 +220,8 @@ export function hasClock(figure: Figure): boolean {
   return /^\s*Animate\(/m.test(figure.toScript());
 }
 
-const READS_CLOCK = /(?<![\w.'])(?:t|bt|beat)(?![\w(])/;
+// `t` not inside a name: a number may stand right before it, as the printer writes `5 t` as `5t`
+const READS_CLOCK = /(?<![\p{L}_][\p{L}\p{N}_]*|[.'])(?:t|bt|beat)(?![\p{L}\p{N}_(])/u;
 
 /** The names the screen puts on the core app. Only `export` and `destroy` replace members of the core (they wrap them). */
 export const SCREEN_MEMBERS = ['element', 'ui', 'screen', 'saveFile', 'saveScript', 'openFile', 'shareLink', 'exportPicture', 'export', 'destroy'] as const;

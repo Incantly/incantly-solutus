@@ -457,7 +457,8 @@ export class Physics3Driver implements WorldDriver {
   }
 
   needsFrame(): boolean {
-    return this.advanceFacts.short;
+    // a worker frame still in flight: the clock waits, so the film slows instead of skipping to the time the frame lands (design 10.5)
+    return this.advanceFacts.short || this.workerBusy;
   }
 
   catchingUp(): { from: number; to: number } | undefined {
@@ -2944,16 +2945,24 @@ export class Physics3Driver implements WorldDriver {
 
   /** True while the world runs in a worker: this driver writes the cells it is sent and steps nothing. */
   remote = false;
+  /** True from the moment a worker frame is sent until its cells are back. The clock waits (design 10.5). */
+  private workerBusy = false;
   private remoteCells = new Map<string, Cell>();
   /** `@input` lines made on the page not yet sent to the worker, and every line of the film, for saving. */
   private outbox: string[] = [];
   private remoteLog: string[] = [];
   remoteInfo: { drops: number; awake: number; contacts: number; hash: string; cloth?: number; kernels?: boolean } = { drops: 0, awake: 0, contacts: 0, hash: '' };
 
+  /** The page sets this around one worker frame, so the clock waits while that frame is out (design 10.5). */
+  workerFrame(inFlight: boolean): void {
+    this.workerBusy = inFlight;
+  }
+
   /** Hands the world to a worker (or takes it back: then it is built again here, from its start, with the same log). */
   setRemote(on: boolean): void {
     if (this.remote === on) return;
     this.remote = on;
+    if (!on) this.workerBusy = false;
     this.remoteCells = new Map();
     this.outbox = [];
     if (!on) {

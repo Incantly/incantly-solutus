@@ -24,14 +24,22 @@ const LIVE = `JOB: LIVE LESSON
 - You are speaking aloud: short plain sentences, no lists, no markdown, no code, and no symbols read out. Name the thing, then say what it shows.`;
 
 const LIVE_DRAW = `- Say one sentence, and call draw with the one or two lines it shows, in the same reply.
+- To change an object that is already in the figure, draw a line that keeps its name. That line replaces it, and what is on screen updates. Do not add a second object for a change. Add a new name only when they ask for something new.
 - Call figure when you are not sure what is on screen.
-Example. "Take a circle of radius 2." -> draw lines: ["c = Circle((0, 0), 2)"]. Then "And a point on it, with its tangent." -> draw lines: ["P = PointOn(c)", "tg = Tangent(P, c)"].`;
+Example. "Take a circle of radius 2." -> draw lines: ["c = Circle((0, 0), 2)"]. Then "And a point on it, with its tangent." -> draw lines: ["P = PointOn(c)", "tg = Tangent(P, c)"].
+Example of a change. The circle is already there. "Make the radius 3." -> draw lines: ["c = Circle((0, 0), 3)"].`;
 
 const LIVE_ON_BOARD = `- Say one sentence, and show what it says with a board call in the same reply: a figure card for maths that moves, a write for a formula, an arrow to join them. Read the board (board_read) when the learner points at something.
 - The learner's own shapes stay as they are; add beside them.`;
 
 const LIVE_FILM = `- Use show_me to move a slider or a free point while you explain it ("watch what happens as a grows"): show_me name a, value 2.
 - Use pause before a question to the learner, and resume after the answer. Use seek_beat to jump the film to the time where the thing you explain happens.`;
+
+/** The space view does not draw a flat point, so a 3D lesson has to be told the forms that show. */
+const LIVE_SPACE = `SPACE VIEW
+- A point with two numbers is not drawn here, so the picture stays empty. A point has three numbers. A graph is c = Curve(u, sin(u), 0, u, -6, 6). A surface is f(x, y) = sin(x).
+- A walk or a creature stays near the origin. Keep calling draw until the body, the limbs and the camera line are there.
+- A lizard is gait = 8 t, walk = 1.6 sin(t), body = Sphere((walk, 0, 0.32), 0.22), head = Sphere((walk + 0.42, 0, 0.38), 0.12), tail = Segment((walk - 0.18, 0, 0.26), (walk - 0.9, 0.25 sin(gait), 0.1)), hipL = (walk + 0.12, 0.12, 0.18), footL = (walk + 0.12 + 0.28 sin(gait), 0.32, 0), legL = Segment(hipL, footL), and the other three legs the same way half a cycle apart, body with color = green, space with target = (0, 0, 0.3), zoom = 1.6.`;
 
 const FIGURE = `JOB: PROMPT TO FIGURE
 - Plan call: list the objects in order, in words. No lines.
@@ -40,7 +48,9 @@ const FIGURE = `JOB: PROMPT TO FIGURE
 
 const BOARD = `BOARD RULES
 - Read the board before you write on it (board_read) when the request names something there. Place new things near what they explain; use the ids from the board, and $last for the shape your previous action made.
-- Maths that moves or can be dragged is a figure action: its lines are lines of the formula language, and it names its mode. A fixed formula is a write with $...$. A write uses the handwriting font unless its style is typed. Place with near or free; the board keeps new work on screen, so call camera only for a view you choose.
+- Maths that moves or can be dragged is a figure action: its lines are lines of the formula language, and it names its mode. A fixed formula is a write with $...$. Every write uses the handwriting font. Do not set style to typed. Place with near or free; the board keeps new work on screen, so call camera only for a view you choose.
+- A graph, a picture in 2D or 3D, or an animation is one figure card, at free, with w 480 and h 320, so it is on the board. Draw the picture they named or chose. Do not substitute a different graph, and do not describe the picture in a write instead of the card.
+- 2D is mode graphing. 3D is mode graphing3d: f(x) = sin(x) is not drawn there. Use c = Curve(u, sin(u), 0, u, -6, 6), a surface f(x, y) = sin(x), or body = Sphere((0, 0, 0), 1). An animation moves with t and stays inside the card, such as p = (2 sin(t), 1).
 - At most 20 actions a call and 3 live figure cards. Never edit, move or delete what the person made unless the request says you may.
 - The result of board lists every action, and every line of a figure. Fix a figure's lines that failed and send the figure again. Say only what the results report.
 Example. The person drew a parabola (shape:a1) and asked for it as a graph: board actions [{"op":"figure","lines":["f(x) = (x - 1)^2 - 2"],"mode":"graphing","at":{"near":"shape:a1","side":"right"}},{"op":"arrow","from":"shape:a1","to":"$last"}].`;
@@ -79,6 +89,7 @@ export function jobInstructions(job: JobId, tools: readonly string[], mode?: str
   switch (job) {
     case 'live':
       parts.push([LIVE, has('draw') ? LIVE_DRAW : '', has('board') ? LIVE_ON_BOARD : '', has('pause') || has('show_me') ? LIVE_FILM : ''].filter((p) => p !== '').join('\n'));
+      if (mode === 'graphing3d' && has('draw')) parts.push(LIVE_SPACE);
       if (has('board')) parts.push(boardRules);
       break;
     case 'figure':

@@ -7,7 +7,7 @@ Companion to `design.md` and `errors.md`. The model writes lines in the one lang
 ## 1. Rules the model is told (about 220 tokens, always loaded with the 3D chunk)
 
 ```text
-SPACE (3D). A point with three numbers is in space: A = (1, 2, 3). Two numbers is flat. Never mix.
+SPACE (3D). A point with three numbers is in space: A = (1, 2, 3). Two numbers is flat and is not drawn, so the picture stays empty. Never mix.
 Flat points in a space command: write (x, y, 0).
 The camera is the object `space`: space with azimuth = 40deg, elevation = 25deg, projection = persp.
 Angles take deg: 30deg. Axes: x right, y into the screen, z up.

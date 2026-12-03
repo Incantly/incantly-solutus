@@ -18,6 +18,8 @@ import { sdkRegistry } from '../registry';
 /** The page to the worker. */
 export type ToWorker =
   | { readonly k: 'load'; readonly seq: number; readonly script: string }
+  /** Only the camera line changed: the copy applies it and its world goes on from where it is. */
+  | { readonly k: 'camera'; readonly seq: number; readonly line: string }
   | { readonly k: 'frame'; readonly seq: number; readonly t: number; readonly sets: readonly (readonly [string, unknown])[]; readonly lines: readonly string[] };
 
 /** The worker to the page. */
@@ -34,6 +36,8 @@ export type FromWorker =
 export class PhysicsWorkerState {
   private figure: Figure | undefined;
   private lastLog = '';
+  /** The film time of the last frame the copy played. */
+  private t = 0;
 
   /** Handles one message; the reply and the buffers to move with it. */
   handle(m: ToWorker): { reply: FromWorker; transfer: ArrayBuffer[] } {
@@ -41,10 +45,18 @@ export class PhysicsWorkerState {
       if (m.k === 'load') {
         this.figure = Figure.fromScript(m.script, { commands: sdkRegistry() }).figure;
         this.lastLog = '';
+        this.t = 0;
         return this.cellsAt(m.seq, 0, []);
       }
       const f = this.figure;
       if (!f) return { reply: { k: 'error', seq: m.seq, why: 'no figure loaded' }, transfer: [] };
+      if (m.k === 'camera') {
+        // the page checked this line when it was written
+        const r = f.apply(m.line);
+        if (!r.ok) return { reply: { k: 'error', seq: m.seq, why: `the camera line failed: ${m.line}` }, transfer: [] };
+        return this.cellsAt(m.seq, this.t, []);
+      }
+      this.t = m.t;
       for (const [name, value] of m.sets) f.setFree(name, value, 'api');
       // the page checked these lines when they were made; the log of the copy takes them as a reload would
       for (const line of m.lines) f.apply(line);

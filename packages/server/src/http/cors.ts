@@ -22,7 +22,8 @@ export function preflightHeaders(origin: string): Record<string, string> {
   return {
     'access-control-allow-origin': origin,
     'access-control-allow-methods': 'GET, POST, OPTIONS',
-    'access-control-allow-headers': 'content-type',
+    // the person's OpenAI key comes in its own header (.kiro/specs/board-openai R4.5)
+    'access-control-allow-headers': 'content-type, x-openai-key',
     'access-control-max-age': '600',
     vary: 'origin',
   };
