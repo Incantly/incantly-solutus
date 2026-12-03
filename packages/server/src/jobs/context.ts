@@ -20,6 +20,10 @@ export interface Context {
   readonly log: LogFn;
   /** The client's address, for the rate limits. */
   readonly clientId: string;
+  /** A request header, lower-case name (the person's OpenAI key is `x-openai-key`). Never logged. */
+  readonly header: (name: string) => string | undefined;
+  /** The network for OpenAI calls (board-openai). Default: the global `fetch`; tests pass their own. */
+  readonly openaiFetch?: typeof fetch;
   /** The parsed JSON body of a POST; empty for a GET. */
   readonly body: Readonly<Record<string, unknown>>;
   readonly now: () => number;

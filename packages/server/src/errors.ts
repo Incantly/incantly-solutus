@@ -18,6 +18,9 @@ export type ServerErrorKind =
   | 'model_busy'
   | 'model_timeout'
   | 'model_bad_output'
+  | 'key_missing'
+  | 'key_invalid'
+  | 'model_not_allowed'
   | 'turn_limit'
   | 'superseded'
   | 'lesson_unknown'
@@ -47,6 +50,10 @@ export const STATUS: Readonly<Record<ServerErrorKind, number>> = {
   model_busy: 503,
   model_timeout: 504,
   model_bad_output: 502,
+  /** The board's agent on OpenAI (.kiro/specs/board-openai R3.5, R1.2): no key anywhere, a key OpenAI refused, an id not offered. */
+  key_missing: 401,
+  key_invalid: 401,
+  model_not_allowed: 400,
   /** Stream only (errors.md): a teach turn passed 8 model calls, 24 tool calls or 60 s after the stream began; never an HTTP status. */
   turn_limit: 504,
   /** Stream only (errors.md): a newer request replaced this one after the stream began; never an HTTP status. */
@@ -90,6 +97,16 @@ export const originBlocked = (): ServerError => serverError('origin_blocked', 'T
 export const modelTimeout = (): ServerError => serverError('model_timeout', 'The AI took too long.', { hint: 'Try again.' });
 
 export const modelBadOutput = (): ServerError => serverError('model_bad_output', 'The AI could not draw this.', { hint: 'Say it in other words.' });
+
+/** No OpenAI key: neither the person's nor the server's (board-openai R3.5). */
+export const keyMissing = (): ServerError => serverError('key_missing', 'Add your OpenAI key in Settings → AI.', { hint: 'Or pick Free models.' });
+
+/** OpenAI refused the key (401 or 403). The key is never in the message. */
+export const keyInvalid = (): ServerError => serverError('key_invalid', 'OpenAI did not accept the key.', { hint: 'Check the key in Settings → AI, or pick Free models.' });
+
+/** A model id the server does not offer (board-openai R1.2). */
+export const modelNotAllowed = (offered: readonly string[]): ServerError =>
+  serverError('model_not_allowed', `That OpenAI model is not offered here. The models are: ${offered.join(', ')}.`, { detail: { offered: offered.join(',') } });
 
 export const superseded = (): ServerError => serverError('superseded', 'A newer request replaced this one.');
 

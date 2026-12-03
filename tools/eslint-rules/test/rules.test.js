@@ -309,13 +309,23 @@ tester.run('allowed-imports of an internal entry', rules['allowed-imports'], {
 });
 
 tester.run('no-ai-credit', rules['no-ai-credit'], {
-  valid: ['// see .kiro/specs/cas R3', 'const a = "the geminid meteors";', '// Generated from the table'],
+  valid: [
+    '// see .kiro/specs/cas R3',
+    'const a = "the geminid meteors";',
+    '// Generated from the table',
+    // OpenAI is a provider the board calls (.kiro/specs/board-openai)
+    "const label = 'GPT-6 Luna (OpenAI)';",
+    '// the OpenAI opener sends the key only in Authorization',
+    "const url = 'https://api.openai.com/v1';",
+  ],
   invalid: [
     { code: '// Written with Claude', errors: [{ messageId: 'credit' }] },
     { code: '/* Co-authored-by: someone */', errors: [{ messageId: 'credit' }] },
     { code: 'const s = "Generated with AI";', errors: [{ messageId: 'credit' }] },
     { code: 'const s = `built by ChatGPT`;', errors: [{ messageId: 'credit' }] },
     { code: '// made with Kiro', errors: [{ messageId: 'credit' }] },
+    { code: '// built with OpenAI', errors: [{ messageId: 'credit' }] },
+    { code: 'const s = "Written using OpenAI";', errors: [{ messageId: 'credit' }] },
   ],
 });
 

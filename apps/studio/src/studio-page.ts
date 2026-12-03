@@ -12,7 +12,11 @@ import type { SoundEngine } from '@incantly/audio';
 import { mountScientific } from './modes/scientific';
 import { mountKeyboard } from './modes/keyboard';
 import { customBoardOptions, studioBoardOptions } from './board-options';
-import { boardAgentOption, connectBoardAgent } from './board-agent';
+import { studioBoardAgent } from './board-agent';
+import type { StudioBoardAgent } from './board-agent';
+import { createAiChoice } from './ai-choice';
+import { aiSettingsTab } from './ai-tab';
+import { mountAgentDock } from './agent-dock';
 import { probeServer } from './server';
 import { mountVoice } from './voice-ui';
 import type { VoiceUi } from './voice-ui';
@@ -484,34 +488,43 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     if (!space3Ref.current?.element.hidden) space3Ref.current?.redraw();
     running = raf(tick);
   };
+  const showPlay = (on: boolean): void => {
+    play.textContent = on ? '❚❚' : '▶';
+    play.title = on ? 'Pause' : 'Play';
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+  };
+  const startLoop = (): void => {
+    if (running) return;
+    lastNow = undefined;
+    running = raf(tick);
+    showPlay(true);
+  };
+  const stopLoop = (): void => {
+    if (!running) return;
+    caf(running);
+    running = 0;
+    showPlay(false);
+  };
   const toggleClock = (): void => {
-    if (running) {
-      caf(running);
-      running = 0;
-      session.pause();
-      play.textContent = '▶';
-      play.title = 'Play';
-    } else {
-      session.play();
-      lastNow = undefined;
-      running = raf(tick);
-      play.textContent = '❚❚';
-      play.title = 'Pause';
-    }
+    if (session.playing() || running) session.pause();
+    else session.play();
   };
   scrub.addEventListener('input', () => session.setTime(Number(scrub.value)));
   const syncClock = (): void => {
     const has = session.hasClock();
     clock.hidden = !has;
     if (!has) {
-      if (running) toggleClock();
+      stopLoop();
+      if (session.playing()) session.pause();
       return;
     }
     const { from, to } = session.range();
     scrub.min = String(from);
-    scrub.max = String(to);
+    scrub.max = String(Number.isFinite(to) ? to : from + 10);
     scrub.value = String(session.time());
     readout.textContent = `t = ${session.time().toFixed(2)} s`;
+    if (session.playing()) startLoop();
+    else stopLoop();
   };
 
   /* ------------------------------ layout ------------------------------ */
@@ -554,6 +567,10 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
   const boardHost = el('section', { class: 'board-host', 'aria-label': 'Board' });
   boardHost.hidden = true;
   const boardRef: { current?: BoardView } = {};
+  // made with the AI choice below, before any app can open the board
+  let boardAgent: () => StudioBoardAgent = () => {
+    throw new TypeError('the board agent is asked for before the AI choice is made');
+  };
   const boardPane = {
     open: (): void => {
       boardHost.hidden = false;
@@ -561,8 +578,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         const made = createBoard({
           container: boardHost,
           onError: (e) => say(e.message),
-          // the scripted stand-in, labelled "no AI"; where the server answers, `connectBoardAgent` swaps it for the server's
-          agent: boardAgentOption(),
+          // the scripted stand-in, labelled "no AI", until the server answers; then the model picked in Settings → AI
+          agent: boardAgent().option,
           ...studioBoardOptions(() => modeRef.current?.i18n),
           // `?board=custom`: the customised board of the demo
           ...(opts.boardDemo === true ? customBoardOptions : {}),
@@ -570,7 +587,8 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
         if (made.ok && made.value.view !== undefined) {
           const view = made.value.view;
           boardRef.current = view;
-          void probeServer().then((health) => connectBoardAgent(view, health));
+          boardAgent().attach(view);
+          void probeServer().then((health) => boardAgent().connect(view, health));
         } else say(made.ok ? 'The board could not be shown.' : made.message);
       } else {
         boardRef.current.resize();
@@ -717,6 +735,11 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
       return null;
     }
   })();
+  // the board agent's model and the person's OpenAI key, on this device only (.kiro/specs/board-openai)
+  const ai = createAiChoice(storage);
+  const aiTab = aiSettingsTab(ai);
+  const agentHolder: { current?: StudioBoardAgent } = {};
+  boardAgent = (): StudioBoardAgent => (agentHolder.current ??= studioBoardAgent(ai));
   const sciHolder: { current?: ScientificView } = {};
   const soundHolder: { current?: SoundUi } = {};
   const examHolder: { current?: ExamScreens } = {};
@@ -747,13 +770,28 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     relayout,
     setRounding: (r) => exprs.setPrefs({ format: { ...exprs.prefs().format, decimals: r.mode === 'decimals' ? r.digits : exprs.prefs().format.decimals, significant: r.mode === 'sig' ? r.digits : null } }),
     storage,
+    settingsTabs: [aiTab],
   }, opts.mode ?? 'classic');
   modeRef.current = modes;
+  // one agent chat beside every app (.kiro/specs/agent-dock R1); on the Board it is the board's agent
+  const dock = mountAgentDock({
+    ai,
+    session,
+    mode: () => modes.mode.id,
+    board: () => (boardPane.isOpen() ? boardRef.current : undefined),
+    openBoard: () => {
+      if (!boardPane.isOpen()) modes.setMode('notes');
+      return boardPane.isOpen() ? boardRef.current : undefined;
+    },
+  });
+  main.append(dock.element);
+  topRight.prepend(dock.button);
   // the voice lesson (teacher design 8): the Talk button in the views that hold a figure or the board
   const voice = mountVoice({
     target: () => figureLesson(session, () => modes.mode.id),
     // on the board the Talk panel holds a lesson (lesson design 6); in a graph or geometry view it is the single-turn voice
     conversation: () => (boardPane.isOpen() && boardRef.current !== undefined ? boardConversation(boardRef.current) : undefined),
+    extras: () => ai.extras(),
   });
   const talkable = (m: { readonly views: { readonly available: readonly string[] } }): boolean => m.views.available.includes('graphics') || m.views.available.includes('board');
   voice.setAvailable(talkable(modes.mode));
@@ -817,6 +855,7 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     exam.setMode(m);
     sciShown();
     placeClock();
+    dock.followScene();
   });
   /** The play bar sits under the list; with no list (geometry) it floats on the graph, so films can still play. */
   const foot = panel.querySelector('.panel-foot');
@@ -875,6 +914,9 @@ export function mountStudio(root: HTMLElement, opts: StudioOptions = {}): Mounte
     },
     dispose() {
       gallery.destroy();
+      dock.dispose();
+      aiTab.dispose();
+      agentHolder.current?.dispose();
       sound.dispose();
       voice.dispose();
       document.removeEventListener('pointerdown', firstGesture, true);

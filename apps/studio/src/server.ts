@@ -12,6 +12,20 @@ export interface ServerHealth {
   readonly provider: string;
   /** A model endpoint can answer (a key is set). */
   readonly ready: boolean;
+  /** The OpenAI models the board's agent may use, and whether the server has its own key (.kiro/specs/board-openai R4.4). */
+  readonly openai?: { readonly models: readonly { readonly id: string; readonly label: string }[]; readonly keySet: boolean };
+}
+
+/** The `openai` part of a health answer, or undefined when it is missing or not that shape. */
+function openaiOf(v: unknown): ServerHealth['openai'] {
+  if (typeof v !== 'object' || v === null) return undefined;
+  const { models, keySet } = v as { models?: unknown; keySet?: unknown };
+  if (!Array.isArray(models)) return undefined;
+  const list = models.flatMap((m: unknown) => {
+    const { id, label } = (typeof m === 'object' && m !== null ? m : {}) as { id?: unknown; label?: unknown };
+    return typeof id === 'string' && id !== '' ? [{ id, label: typeof label === 'string' && label !== '' ? label : id }] : [];
+  });
+  return { models: list, keySet: keySet === true };
 }
 
 /** The health of the server at this origin, or `undefined` when it does not answer. Never throws. */
@@ -19,9 +33,10 @@ export async function probeServer(fetchImpl: typeof fetch = (input, init) => fet
   try {
     const res = await fetchImpl('/v1/health', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return undefined;
-    const body = (await res.json()) as { ok?: unknown; provider?: unknown; ready?: unknown };
+    const body = (await res.json()) as { ok?: unknown; provider?: unknown; ready?: unknown; openai?: unknown };
     if (body.ok !== true) return undefined;
-    return { provider: typeof body.provider === 'string' ? body.provider : 'unknown', ready: body.ready === true };
+    const openai = openaiOf(body.openai);
+    return { provider: typeof body.provider === 'string' ? body.provider : 'unknown', ready: body.ready === true, ...(openai !== undefined ? { openai } : {}) };
   } catch {
     return undefined;
   }

@@ -69,8 +69,10 @@ export const noThrowExport = {
   },
 };
 
-// `.kiro/specs/...` is a path in this repository, not a credit
-const CREDIT = /(?<![.\w/-])(claude|anthropic|chatgpt|openai|copilot|gemini|kiro)\b|co-authored-by|generated (?:with|by) (?:an? )?ai\b/i;
+// `.kiro/specs/...` is a path in this repository, not a credit. OpenAI is a provider the board's agent calls
+// (.kiro/specs/board-openai), so its name is a credit only after "made", "built" or "written" with "with" or "by".
+const CREDIT =
+  /(?<![.\w/-])(claude|anthropic|chatgpt|copilot|gemini|kiro)\b|co-authored-by|generated (?:with|by) (?:an? )?ai\b|\b(?:made|built|written|generated|created|coded) (?:with|by|using) openai\b/i;
 
 export const noAiCredit = {
   meta: {

@@ -12,6 +12,7 @@
 import { LessonConversation } from './lesson';
 import type { ConversationState, ConversationTarget } from './lesson';
 import { browserRecogniser, browserVoice, canListen, speechClips, unlockAudio } from './voice-audio';
+import type { TeachSend } from './teach-client';
 import { VoiceLesson } from './voice';
 import type { LessonTarget, VoiceLine, VoiceState } from './voice';
 
@@ -54,6 +55,8 @@ export interface VoiceUiOptions {
   readonly conversation?: () => ConversationTarget | undefined;
   /** The network, for tests; default the global `fetch`. */
   readonly fetch?: typeof fetch;
+  /** The model choice for a turn, asked for when the turn is sent. */
+  readonly extras?: () => TeachSend;
 }
 
 export interface VoiceUi {
@@ -174,12 +177,14 @@ export function mountVoice(options: VoiceUiOptions): VoiceUi {
   const fetchOption = options.fetch !== undefined ? { fetch: options.fetch } : {};
   const clips = speechClips(options.fetch);
   const voice = browserVoice();
+  const extras = options.extras !== undefined ? { extras: options.extras } : {};
   const lesson = new VoiceLesson({
     target: options.target,
     clips,
     browserVoice: voice,
     ...(hearing ? { recogniser: browserRecogniser, canListen: true } : {}),
     ...fetchOption,
+    ...extras,
     onChange: draw,
   });
   const conversation = new LessonConversation({

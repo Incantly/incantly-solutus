@@ -46,14 +46,25 @@ export async function failedAnswer(res: Response): Promise<{ readonly kind: stri
   return { kind: `http_${res.status}`, message: `The server answered ${res.status}${res.statusText ? ` ${res.statusText}` : ''}.` };
 }
 
+/**
+ * What a host adds to each request, asked for when the request is sent (so a choice changed in between is used): headers
+ * such as the person's model key, and fields such as the model (.kiro/specs/board-openai R3.3, R4.1). A field never
+ * replaces one of the board's own.
+ */
+export interface RequestExtras {
+  readonly headers?: Readonly<Record<string, string>>;
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
+
 /** The HTTP client for `POST {server}/v1/board/ask`. */
-export function httpAgentTransport(server: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init)): BoardAgentTransport {
+export function httpAgentTransport(server: string, fetchImpl: typeof fetch = (input, init) => fetch(input, init), extras?: () => RequestExtras): BoardAgentTransport {
   return async function* (request, signal) {
     const url = `${server.trim().replace(/\/+$/, '')}/v1/board/ask`;
+    const more = extras?.() ?? {};
     const res = await fetchImpl(url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/x-ndjson' },
-      body: JSON.stringify(request),
+      headers: { ...more.headers, 'content-type': 'application/json', accept: 'application/x-ndjson' },
+      body: JSON.stringify({ ...more.fields, ...request }),
       signal,
     });
     if (!res.ok) {
