@@ -68,6 +68,8 @@ export interface Server {
   readonly lessons: LessonStore;
   /** `METHOD path` of every route. */
   readonly routes: readonly string[];
+  /** Answers one request without listening (a platform's serverless entry, `handler.ts`). */
+  readonly handle: (req: IncomingMessage, res: ServerResponse) => Promise<void>;
   /** Starts listening. A failure to listen (the port is taken) is `config_invalid`, not a throw. */
   listen(port?: number, host?: string): Promise<Listening | ServerError>;
   /** Stops listening and ends open connections. */
@@ -178,6 +180,7 @@ export function createServer(options: ServerOptions): Server {
     limiter,
     lessons,
     routes: routeNames(ROUTES),
+    handle,
     listen(port = settings.port, host = settings.host) {
       return new Promise((resolve) => {
         const onError = (e: Error): void => {

@@ -7,6 +7,8 @@
  * Nothing throws. No UI yet: the conversation (`lesson.ts`) is round 2.
  */
 
+import { apiUrl } from './api-base';
+
 /** The board in view, as the server's `{ items, more, page }`. */
 export interface LessonBoard {
   readonly items: readonly unknown[];
@@ -97,7 +99,7 @@ const JSON_HEADERS = { 'content-type': 'application/json' };
 async function postJson(path: string, body: unknown, signal: AbortSignal | undefined, fetchImpl: FetchFn): Promise<{ readonly ok: true; readonly body: Record<string, unknown> } | ({ readonly ok: false } & LessonError)> {
   let res: Response;
   try {
-    res = await fetchImpl(path, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body), ...(signal !== undefined ? { signal } : {}) });
+    res = await fetchImpl(apiUrl(path), { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body), ...(signal !== undefined ? { signal } : {}) });
   } catch {
     return signal?.aborted === true ? { ok: false, kind: 'aborted', message: 'The request was stopped.' } : { ok: false, kind: 'unreachable', message: 'The teacher could not be reached.' };
   }
@@ -129,7 +131,7 @@ export async function endLesson(lessonId: string, signal?: AbortSignal, fetchImp
 export async function* streamLessonTurn(request: LessonTurnRequest, signal: AbortSignal, fetchImpl: FetchFn = browserFetch): AsyncGenerator<LessonEvent> {
   let res: Response;
   try {
-    res = await fetchImpl('/v1/lesson/turn', {
+    res = await fetchImpl(apiUrl('/v1/lesson/turn'), {
       method: 'POST',
       headers: { ...JSON_HEADERS, accept: 'application/x-ndjson' },
       body: JSON.stringify(request),

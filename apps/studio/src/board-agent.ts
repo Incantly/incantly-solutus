@@ -1,8 +1,8 @@
 /**
  * Which agent the studio's Board mode uses (server design 8, R7.2; .kiro/specs/board-openai R2): the server's, when
  * `GET /v1/health` answers and a model is ready, else the scripted demo agent labelled "no AI". The board opens at once
- * with the demo agent; when the probe finds a ready server, the board talks to it (same origin: the dev server proxies
- * `/v1`, so the address is empty) and the label changes. A circle sends a picture of the circled area (the board draws it
+ * with the demo agent; when the probe finds a ready server, the board talks to it (its origin is `VITE_API_BASE`,
+ * empty in development where the Vite server proxies `/v1`) and the label changes. A circle sends a picture of the circled area (the board draws it
  * 512 pixels at most), which the server hands to its vision models; the demo agent ignores it.
  *
  * `studioBoardAgent` adds the model picker: Free models, or an OpenAI model with the person's key. Each request asks the
@@ -10,6 +10,7 @@
  */
 import { httpAgentTransport } from '@incantly/board';
 import type { AgentOption, AgentPicker, BoardAgentEvent, BoardAgentTransport, BoardView } from '@incantly/board';
+import { API_BASE } from './api-base';
 import type { AiChoice } from './ai-choice';
 import { DEMO_LABEL, demoAgentTransport } from './board-demo-agent';
 import type { ServerHealth } from './server';
@@ -27,7 +28,7 @@ const labelEl = (view: BoardView): Element | null => view.element.querySelector(
 /** Gives a board the server's agent when the probe found a model ready; otherwise the demo agent stays. */
 export function connectBoardAgent(view: BoardView, health: ServerHealth | undefined): void {
   if (health?.ready !== true) return;
-  view.agent.service.setTransport(httpAgentTransport(''));
+  view.agent.service.setTransport(httpAgentTransport(API_BASE));
   const label = labelEl(view);
   if (label !== null) label.textContent = AI_LABEL;
 }
@@ -52,7 +53,7 @@ export function studioBoardAgent(ai: AiChoice, fetchImpl?: typeof fetch): Studio
   const settled = new Promise<void>((resolve) => {
     probed = resolve;
   });
-  const http = httpAgentTransport('', fetchImpl ?? ((input, init) => fetch(input, init)), () => ai.extras());
+  const http = httpAgentTransport(API_BASE, fetchImpl ?? ((input, init) => fetch(input, init)), () => ai.extras());
   const transport: BoardAgentTransport = async function* (request, signal) {
     if (ai.openaiModel() !== undefined) {
       // the server may have its own key: its answer is known only after the probe

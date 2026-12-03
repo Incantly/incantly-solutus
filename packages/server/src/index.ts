@@ -1,6 +1,8 @@
 /** @incantly/server: Node service for the teacher: settings, limits, the HTTP server, the log, headless checks (.kiro/specs/server). */
 export { createServer, ROUTES } from './http/server';
 export type { Listening, Server, ServerOptions } from './http/server';
+export { makeHandler } from './handler';
+export type { NodeHandler } from './handler';
 export { readSettings, DEFAULT_TEXT_MODELS, DEFAULT_VISION_MODELS, DEFAULT_SPEECH_MODELS, DEFAULT_ORIGINS } from './env';
 export type { EnvLike, Provider, Secrets, Settings } from './env';
 export { RateLimiter } from './limits/rate';

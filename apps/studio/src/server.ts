@@ -4,6 +4,8 @@
  * studio's AI uses it, and otherwise nothing changes (Tiptap shows `ai_unavailable`).
  */
 
+import { apiUrl } from './api-base';
+
 /** How long the probe waits before the studio goes on without the server. */
 export const PROBE_MS = 1500;
 
@@ -31,7 +33,7 @@ function openaiOf(v: unknown): ServerHealth['openai'] {
 /** The health of the server at this origin, or `undefined` when it does not answer. Never throws. */
 export async function probeServer(fetchImpl: typeof fetch = (input, init) => fetch(input, init), timeoutMs: number = PROBE_MS): Promise<ServerHealth | undefined> {
   try {
-    const res = await fetchImpl('/v1/health', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
+    const res = await fetchImpl(apiUrl('/v1/health'), { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(timeoutMs) });
     if (!res.ok) return undefined;
     const body = (await res.json()) as { ok?: unknown; provider?: unknown; ready?: unknown; openai?: unknown };
     if (body.ok !== true) return undefined;

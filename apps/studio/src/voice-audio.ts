@@ -5,6 +5,7 @@
  * behind a small interface (`voice.ts`) so a test gives its own. Nothing here throws out of a function.
  */
 import type { BrowserVoice, Clip, ClipSource, Recogniser, RecogniserHandlers } from './voice';
+import { apiUrl } from './api-base';
 
 /** The sample rate of PCM when the server names none (teacher design 8). */
 const DEFAULT_RATE = 24_000;
@@ -129,7 +130,7 @@ export function speechClips(fetchImpl: typeof fetch = (input, init) => fetch(inp
   const clipOf = async (text: string, signal: AbortSignal, model: string | undefined): Promise<Clip | undefined> => {
     try {
       const body = model === undefined ? { text } : { text, model };
-      const res = await fetchImpl('/v1/speech', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'audio/*' }, body: JSON.stringify(body), signal });
+      const res = await fetchImpl(apiUrl('/v1/speech'), { method: 'POST', headers: { 'content-type': 'application/json', accept: 'audio/*' }, body: JSON.stringify(body), signal });
       if (!res.ok) {
         await res.body?.cancel().catch(() => undefined);
         return undefined;
