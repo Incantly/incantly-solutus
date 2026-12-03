@@ -31,7 +31,7 @@ const stateRules = (level) => ({
 });
 
 export default defineConfig([
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/generated/**', 'coverage/**', 'tools/eslint-rules/test/fixtures/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/generated/**', 'coverage/**', '**/.vercel/**', 'tools/eslint-rules/test/fixtures/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

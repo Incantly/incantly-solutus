@@ -11,3 +11,4 @@ generated/
 test-results/
 packages/kernel/wasm/target/
 playwright-report/
+.vercel
