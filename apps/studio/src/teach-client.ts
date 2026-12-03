@@ -5,6 +5,8 @@
  * Nothing throws.
  */
 
+import { apiUrl } from './api-base';
+
 /** What the studio sends of the figure (and board) the lesson is on. */
 export interface TeachContext {
   readonly mode: string;
@@ -79,7 +81,7 @@ async function failedAnswer(res: Response): Promise<{ readonly kind: string; rea
 export async function* streamTeach(request: TeachRequest, signal: AbortSignal, fetchImpl: typeof fetch = (input, init) => fetch(input, init), send?: TeachSend): AsyncGenerator<TeachEvent> {
   let res: Response;
   try {
-    res = await fetchImpl('/v1/teach', {
+    res = await fetchImpl(apiUrl('/v1/teach'), {
       method: 'POST',
       headers: { ...send?.headers, 'content-type': 'application/json', accept: 'application/x-ndjson' },
       body: JSON.stringify({ ...send?.fields, ...request }),
