@@ -127,6 +127,14 @@ Being straight about this is more useful than pretending otherwise:
 
 The repository holds an earlier prototype. On 2026-11-10 the current implementation was started from a new base (commit `b091601`); the earlier code is kept on the `legacy/v1` branch and is not on `main`. Every package, app, spec, hook and steering document used for this submission was written after that point, inside the submission period. `README.md` lists the pre-existing work in full.
 
+## Testing instructions (judges only — not public)
+
+**No credentials are needed.** Open https://incantly-studio.vercel.app, press **Start**, and everything works: the hosted backend already holds a key for the free models, so the AI teacher and the voice run out of the box. There is no account and no login.
+
+**To test the agent with your own model:** Settings → AI, paste an OpenAI key. It is sent with each request as a header, never stored and never logged, and it overrides the server's key.
+
+**To run it locally:** Node 22.12 or later, then `npm install`; copy `packages/server/.env.example` to `packages/server/.env` and set `OPENROUTER_API_KEY` (the free models need nothing else); then `npm run server` and `npm run studio`. Full steps are in `README.md` → Configuration.
+
 ## Judging notes
 
 - Open https://incantly-studio.vercel.app and press **Start**.
