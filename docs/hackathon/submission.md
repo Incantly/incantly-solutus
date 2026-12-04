@@ -66,6 +66,23 @@ Because the core has no DOM, the same engine runs in the tab, in a worker and in
 
 The numbers at submission: about 211,000 lines of TypeScript outside tests, 1,100+ commits, 40 specs, 13,473 tests, and a benchmark suite with a budget for every hot path.
 
+## Technology requirement (form answer)
+
+Incantly was built in Kiro, and Kiro's features are load-bearing rather than decorative. Here is every product used, and what it did:
+
+| Product | How it was used |
+|---|---|
+| **Kiro (IDE)** | The environment for all the work: writing the docs, the specs and the code, and running the checks. |
+| **Specs** | 40 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`, written before the code. Requirements are numbered so tests can cite them (`R5`, `SYM-SM-14`, `B114`), which is what kept a twelve-package engine coherent over 1,100 commits. |
+| **Steering** | Five documents, three always included: `product.md`, `tech.md`, `structure.md`, plus `hackathon-rules.md` and the usage log. They record the refusals — no DOM in the kernel, no wall clock, no dependency outside the allowed list — so the agent proposed the right shape of solution first. |
+| **Hooks** | `check-on-save` runs lint, typecheck and all tests when a source file is saved. `log-spec-task` appends a dated row to `.kiro/steering/kiro-usage-log.md` after each spec task (163 entries). `warn-kiro-gitignored` fails if `.gitignore` would exclude `.kiro`. |
+| **MCP** | Firecrawl, for the physics research: papers on position-based fluids, surface tension and vorticity confinement, written up against our own code in `docs/research/physics-papers.md`, with our timings beside Box2D, Rapier and Jolt. |
+| **Property-based testing** | 27 samplers, 20,000 seeded draws each, checked with a Kolmogorov–Smirnov test; plus differential testing against Nerdamer, Algebrite and mathjs as oracles. |
+
+**Not used:** custom agents, Kiro powers, Kiro Crew, the CLI and the Web app. The build leaned on specs, steering, hooks and MCP instead, so there is nothing honest to say about the others.
+
+The longer version, with the examples and the bugs each part caught, is below.
+
 ## How Kiro was used
 
 ### Spec-driven development
@@ -101,7 +118,7 @@ Three hooks, each doing a job that would otherwise be forgotten:
 | `log-spec-task` | A spec task finishes | Appends one dated row to `.kiro/steering/kiro-usage-log.md` |
 | `warn-kiro-gitignored` | `.gitignore` changes | Fails if any pattern would exclude `.kiro` |
 
-The second is the one that changed the workflow. Instead of reconstructing "what did we do" at submission time, the log was written as the work happened — 158 entries, each naming the spec, the task and the bug that was found and fixed. This document is largely assembled from it.
+The second is the one that changed the workflow. Instead of reconstructing "what did we do" at submission time, the log was written as the work happened — 163 entries, each naming the spec, the task and the bug that was found and fixed. This document is largely assembled from it.
 
 ### MCP
 
@@ -122,7 +139,6 @@ Being straight about this is more useful than pretending otherwise:
 - **Kiro Crew, the CLI and the Web app were not used.** The work happened in the IDE, so we cannot compare surfaces.
 - **No custom agents and no Kiro powers.** The build leaned on specs, steering, hooks and MCP instead.
 - **No property-based framework.** The seeded randomized checks and the cross-engine oracles are hand-written.
-
 ## What was built in this period
 
 The repository holds an earlier prototype. On 2026-11-10 the current implementation was started from a new base (commit `b091601`); the earlier code is kept on the `legacy/v1` branch and is not on `main`. Every package, app, spec, hook and steering document used for this submission was written after that point, inside the submission period. `README.md` lists the pre-existing work in full.
