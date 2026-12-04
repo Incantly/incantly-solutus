@@ -68,19 +68,25 @@ The numbers at submission: about 211,000 lines of TypeScript outside tests, 1,10
 
 ## Technology requirement (form answer)
 
-Incantly was built in Kiro, and Kiro's features are load-bearing rather than decorative. Here is every product used, and what it did:
+Incantly was built in Kiro, and Kiro's features are load-bearing rather than decorative. Every product used, and what it did:
 
-| Product | How it was used |
-|---|---|
-| **Kiro (IDE)** | The environment for the main work: writing the docs, the specs and the code, and running the checks. |
-| **Kiro Crew** | The build ran as a crew of agents working together, not one assistant session: the feature areas were taken in parallel, each against the same specs and the same steering. |
-| **Specs** | 40 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`, written before the code. Requirements are numbered so tests can cite them (`R5`, `SYM-SM-14`, `B114`), which is what kept a twelve-package engine coherent over 1,100 commits. |
-| **Steering** | Five documents, three always included: `product.md`, `tech.md`, `structure.md`, plus `hackathon-rules.md` and the usage log. They record the refusals — no DOM in the kernel, no wall clock, no dependency outside the allowed list — so the agent proposed the right shape of solution first. |
-| **Hooks** | `check-on-save` runs lint, typecheck and all tests when a source file is saved. `log-spec-task` appends a dated row to `.kiro/steering/kiro-usage-log.md` after each spec task (163 entries). `warn-kiro-gitignored` fails if `.gitignore` would exclude `.kiro`. |
-| **MCP** | Firecrawl, for the physics research: papers on position-based fluids, surface tension and vorticity confinement, written up against our own code in `docs/research/physics-papers.md`, with our timings beside Box2D, Rapier and Jolt. |
-| **Property-based testing** | 27 samplers, 20,000 seeded draws each, checked with a Kolmogorov–Smirnov test; plus differential testing against Nerdamer, Algebrite and mathjs as oracles. |
+- **Kiro (IDE)** — the environment for the work: the docs, the specs, the code and the checks.
 
-**Not used:** custom agents, Kiro powers, the Kiro CLI and the Web app, so there is nothing honest to say about those.
+- **Kiro Crew** — the build ran as a crew of agents rather than one long session, with the feature areas moving in parallel against the same specs and the same steering.
+
+- **Custom agents** — the build is a nine-role pipeline, written down in `docs/process/pipeline.md`, and each role is a separate agent with its own brief: builder, blind tester, fixer, checker, second fixer, regression tester, second checker, spec reviewer, studio builder. Each brief is a file in `handoff/<area>/` — `brief.md` for the builder, `test-brief.md` for the tester, `fix-brief.md` for the fixer — stating what that agent may read, what it may write and what it must not do. The tester is deliberately blind: it reads the docs and the package's public API, never `src/` internals, so its tests measure the promise rather than the code. The checker runs on Opus 5.5, writes ranked findings and fixes nothing. The same nine roles ran across 25 areas, handing work on only through files, because every agent starts with no memory of the last.
+
+- **Specs** — 40 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`, written before the code. Requirements are numbered so a test can name the one it proves (`R5`, `SYM-SM-14`, `B114`).
+
+- **Steering** — five documents, three always included: `product.md`, `tech.md`, `structure.md`, plus `hackathon-rules.md` and the usage log. They record the refusals — no DOM in the kernel, no wall clock, no dependency outside the allowed list — so agents proposed the right shape of solution first.
+
+- **Hooks** — `check-on-save` runs lint, typecheck and all tests when a source file is saved. `log-spec-task` appends a dated row to `.kiro/steering/kiro-usage-log.md` after each spec task (163 entries). `warn-kiro-gitignored` fails if `.gitignore` would exclude `.kiro`.
+
+- **MCP** — Firecrawl, for the physics research: papers on position-based fluids, surface tension and vorticity confinement, written up against our own code in `docs/research/physics-papers.md`, with our timings beside Box2D, Rapier and Jolt.
+
+- **Property-based testing** — 27 samplers, 20,000 seeded draws each, checked with a Kolmogorov–Smirnov test, plus differential testing against Nerdamer, Algebrite and mathjs as oracles.
+
+- **Powers** — not used.
 
 The longer version, with the examples and the bugs each part caught, is below.
 
@@ -108,6 +114,19 @@ Five steering documents, three of them always included: `product.md` (what the a
 The single biggest improvement came from writing the *refusals* down. `tech.md` says the kernel has no DOM and no wall clock; `structure.md` says a renderer lives in `view` and never in `kernel`. Because those were always in context, the agent stopped proposing the wrong shape of solution, and the review at the end was about behaviour rather than about moving files.
 
 `hackathon-rules.md` earned its place too: it states that `.kiro` must never be gitignored, that a feature starts as a spec, and that a dependency may only come from the allowed list. The repository's own lint rules then check the same things in code, so steering and CI agree.
+
+### Custom agents
+
+The build is a pipeline of nine roles, and each role is its own agent with its own brief. `docs/process/pipeline.md` is the table of roles; `handoff/<area>/` holds the brief each one is given. There are 25 area folders, so the same nine roles ran repeatedly, and no agent carried memory from the one before it — work passed on only through files.
+
+- **Builder** (`brief.md`): reads the area's docs and the kernel's public API. Writes code, and writes no tests. If it needs a hook the kernel does not have, it writes that under "Kernel gaps" instead of editing the kernel.
+- **Blind tester** (`test-brief.md`): reads the docs and the package's public API — `src/index.ts` and the types it exports — and is forbidden from reading `src/` internals. It writes the spec tests, so a passing test means the documentation's promise was kept, not that the code was described back to itself.
+- **Fixer** (`fix-brief.md`): reads the tester's failing report and makes those tests pass. It may contest a test only by quoting the doc line that shows the test is wrong.
+- **Checker** (Opus 5.5): reads all the code in the area, finds the state machines, documents their states and transitions in `docs/state-machines.md`, and writes ranked findings to `handoff/<area>/findings.md`. It fixes nothing — that separation is the point. It also checks security: file, network and model input, resource limits, anything that could run code or leak a key.
+- **Second fixer, regression tester and second checker**: one round, so every finding gets a fix and a regression test, and the fix is confirmed rather than assumed.
+- **Spec reviewer**: reads the docs and the code and lists the gaps against the documentation in `review.md`.
+
+The separation is what caught things one agent would not: a blind tester wrote a test from a doc line the builder had read differently, and the fix had to follow the doc; a checker found a state machine reachable in an invalid state through a retry path no test touched; and a fixer, forced to quote a doc before contesting a test, twice found that the doc was the thing that was wrong.
 
 ### Agent hooks
 
@@ -144,8 +163,9 @@ That is what made the parallel work safe. The conventions were files each agent 
 Being straight about this is more useful than pretending otherwise:
 
 - **The Kiro CLI and the Web app were not used.** We worked in the IDE and in Kiro Crew, so we cannot compare those two surfaces against the others.
-- **No custom agents and no Kiro powers.** The build leaned on specs, steering, hooks and MCP instead.
+- **No Kiro powers.** The build leaned on specs, steering, hooks, custom agents and MCP instead.
 - **No property-based framework.** The seeded randomized checks and the cross-engine oracles are hand-written.
+
 ## What was built in this period
 
 The repository holds an earlier prototype. On 2026-11-10 the current implementation was started from a new base (commit `b091601`); the earlier code is kept on the `legacy/v1` branch and is not on `main`. Every package, app, spec, hook and steering document used for this submission was written after that point, inside the submission period. `README.md` lists the pre-existing work in full.
