@@ -3,7 +3,7 @@
 Paste-ready text for the Devpost form.
 
 - **Category:** Frankenstein
-- **Bonus prizes requested:** Best Startup Project, Best Demo, Best Blog, Social Blitz
+- **Bonus prizes requested:** Best Kiro Crew App, Best Startup Project, Best Demo, Best Blog, Social Blitz
 - **Repository:** https://github.com/Incantly/incantly-solutus
 - **App:** https://incantly-studio.vercel.app
 
@@ -72,14 +72,15 @@ Incantly was built in Kiro, and Kiro's features are load-bearing rather than dec
 
 | Product | How it was used |
 |---|---|
-| **Kiro (IDE)** | The environment for all the work: writing the docs, the specs and the code, and running the checks. |
+| **Kiro (IDE)** | The environment for the main work: writing the docs, the specs and the code, and running the checks. |
+| **Kiro Crew** | The build ran as a crew of agents working together, not one assistant session: the feature areas were taken in parallel, each against the same specs and the same steering. |
 | **Specs** | 40 specs in `.kiro/specs/`, each with `requirements.md`, `design.md` and `tasks.md`, written before the code. Requirements are numbered so tests can cite them (`R5`, `SYM-SM-14`, `B114`), which is what kept a twelve-package engine coherent over 1,100 commits. |
 | **Steering** | Five documents, three always included: `product.md`, `tech.md`, `structure.md`, plus `hackathon-rules.md` and the usage log. They record the refusals — no DOM in the kernel, no wall clock, no dependency outside the allowed list — so the agent proposed the right shape of solution first. |
 | **Hooks** | `check-on-save` runs lint, typecheck and all tests when a source file is saved. `log-spec-task` appends a dated row to `.kiro/steering/kiro-usage-log.md` after each spec task (163 entries). `warn-kiro-gitignored` fails if `.gitignore` would exclude `.kiro`. |
 | **MCP** | Firecrawl, for the physics research: papers on position-based fluids, surface tension and vorticity confinement, written up against our own code in `docs/research/physics-papers.md`, with our timings beside Box2D, Rapier and Jolt. |
 | **Property-based testing** | 27 samplers, 20,000 seeded draws each, checked with a Kolmogorov–Smirnov test; plus differential testing against Nerdamer, Algebrite and mathjs as oracles. |
 
-**Not used:** custom agents, Kiro powers, Kiro Crew, the CLI and the Web app. The build leaned on specs, steering, hooks and MCP instead, so there is nothing honest to say about the others.
+**Not used:** custom agents, Kiro powers, the Kiro CLI and the Web app, so there is nothing honest to say about those.
 
 The longer version, with the examples and the bugs each part caught, is below.
 
@@ -132,11 +133,17 @@ One suite is explicitly property-based: twenty-seven samplers, 20,000 seeded dra
 
 The larger use of the same idea is differential testing: our symbolic results are checked against Nerdamer Prime, Algebrite and mathjs, and our LaTeX parsing against the Compute Engine — independent implementations as oracles, never shipped. Where a disagreement was real, the spec changed.
 
+### Kiro Crew
+
+The build ran as a crew of agents rather than one long session. Work moved in parallel across the feature areas, and every agent worked from the same `.kiro` folder: the same specs, the same always-included steering, the same hooks.
+
+That is what made the parallel work safe. The conventions were files each agent read — the kernel has no DOM, a renderer lives in `view`, a dependency comes only from the allowed list — instead of instructions repeated in each session. Without that, a crew does not build one product, it builds several that happen to share a folder.
+
 ### What we did not use
 
 Being straight about this is more useful than pretending otherwise:
 
-- **Kiro Crew, the CLI and the Web app were not used.** The work happened in the IDE, so we cannot compare surfaces.
+- **The Kiro CLI and the Web app were not used.** We worked in the IDE and in Kiro Crew, so we cannot compare those two surfaces against the others.
 - **No custom agents and no Kiro powers.** The build leaned on specs, steering, hooks and MCP instead.
 - **No property-based framework.** The seeded randomized checks and the cross-engine oracles are hand-written.
 ## What was built in this period
