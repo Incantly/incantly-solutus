@@ -39,6 +39,34 @@ npm run studio     # the web app at http://127.0.0.1:5173
 
 Open the address in a browser. The first page explains each part of the studio. Start opens it; an address with `?mode=geometry` (or any mode) opens that app directly. Type a line such as `A = (1, 2)` or `c = Circle(A, 3)` into the input bar; the line list shows each object, its value and any error with a one-click fix. Undo, redo, rename, delete, sliders, save and load work from the studio. Drawing on a canvas arrives with the renderer area.
 
+## Configuration
+
+The studio runs on its own. The AI teacher, voice and the picture tools need the server, which holds the model keys.
+
+```sh
+cp packages/server/.env.example packages/server/.env   # then put your key in it
+npm run server                                         # http://127.0.0.1:8787
+npm run studio                                         # http://127.0.0.1:5173
+```
+
+The settings that matter, all documented line by line in `packages/server/.env.example`:
+
+| Setting | Where | What it does |
+|---|---|---|
+| `OPENROUTER_API_KEY` | `packages/server/.env` | The free models for teaching, drawing and speech. Without it the server answers, but model calls fail with `key_missing`. |
+| `OPENAI_API_KEY` | `packages/server/.env`, or the studio's Settings → AI | Optional. The board agent's paid models; a person's own key in Settings wins over the server's. |
+| `ALLOWED_ORIGINS` | `packages/server/.env` | The pages allowed to call the server, comma separated, each an origin. |
+| `HOST`, `PORT` | `packages/server/.env` | Where the server listens (`127.0.0.1:8787` by default). |
+| `VITE_API_BASE` | `apps/studio/.env` | The server the built studio calls, for example `https://incantly-server.vercel.app`. Empty in development, so the Vite proxy is used. |
+
+In development the studio proxies `/v1` to the local server, so no `VITE_API_BASE` is needed. A production build needs it before `npm run build:studio`.
+
+Both apps deploy to Vercel from the repository root: the root `vercel.json` builds the studio and the server, serves the studio, and rewrites `/v1` to the serverless handler in `api/index.ts`.
+
+## Hackathon
+
+This repository is the Kiroween 2026 submission. The write-up — what the project does, how Kiro's specs, steering, hooks and MCP were used, and the judging notes — is in [`docs/hackathon/submission.md`](docs/hackathon/submission.md). The running record of every Kiro feature used is in [`.kiro/steering/kiro-usage-log.md`](.kiro/steering/kiro-usage-log.md).
+
 ## Check
 
 ```sh
@@ -70,7 +98,8 @@ docs/
   design/     core design, performance, libraries
   features/   one folder per feature area
   process/    the build pipeline
-  research/   the engine study
+  research/   the engine study and the physics papers
+  hackathon/  the Kiroween submission write-up
 .kiro/
   steering/   product, tech, structure, hackathon rules, Kiro usage log
   specs/      one spec per feature area
@@ -81,7 +110,7 @@ Agents and contributors: read `AGENTS.md` first.
 
 ## Pre-existing work
 
-This repository was started fresh on 2026-11-10 (commit `b091601`, "start fresh; previous implementation kept on legacy/v1"). Everything written before that point is pre-existing work and lives only on the `legacy/v1` branch (420 commits, 2026-10-20 to 2026-11-10):
+The repository's history begins on 2026-10-20 with a first prototype. The current implementation was started from a new base on 2026-11-10 (commit `b091601`, "start fresh; previous implementation kept on legacy/v1"). The earlier history is still in the repository, but none of its code is on `main`: it is kept on the `legacy/v1` branch (420 commits, 2026-10-20 to 2026-11-10) and listed here in full.
 
 | Path on `legacy/v1` | What it was |
 |---|---|
@@ -90,7 +119,7 @@ This repository was started fresh on 2026-11-10 (commit `b091601`, "start fresh;
 | `packages/tiptap` | The first Tiptap extension and its figure scheduler |
 | `apps/playground` | The first playground app, with films and live voice |
 
-None of that code is on `main`. The current code was written after the fresh start, from the design docs in `docs/`. Two ideas were carried over as designs, not code: the figure scheduler rules (at most 3 live figures, pause off screen, a picture after 8 s) and the sound limits. Both are described in `docs/design/performance.md` and `docs/features/sound/design.md`.
+The current code was written after that point, from the design docs in `docs/`. Two ideas were carried over as designs, not code: the figure scheduler rules (at most 3 live figures, pause off screen, a picture after 8 s) and the sound limits. Both are described in `docs/design/performance.md` and `docs/features/sound/design.md`.
 
 ## Third-party libraries
 
